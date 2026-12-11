@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ru">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>My Little Pony Guessr</title>
+        <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-firestore-compat.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+        <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+     html, body{
+  height:100%; overflow:hidden; margin:0;
+}
+body{
+  box-sizing: border-box;
+  font-family:'Baloo 2', Arial, sans-serif;
+  background: linear-gradient(rgba(30,10,50,.15), rgba(30,10,50,.15)), url('bg.jpg') center/cover no-repeat;
+  color:#fff; padding:20px;
+  display:flex; flex-direction:column; justify-content:flex-end;
+  padding-bottom: 12vh;
+}
+
+h1{
+  text-align:center; font-size:2.2rem; font-weight:700; margin-bottom:20px;
+  color:#fff0fa;
+  text-shadow: 0 0 10px #ff8fd1, 0 0 20px #c77dff, 0 2px 4px rgba(0,0,0,.4);
+}
+
+.tabs{display:flex;gap:10px;max-width:440px;margin:0 auto 20px;}
+.tabs button{
+  flex:1;background:rgba(20,10,40,.55);color:#fff0fa;border:1px solid rgba(255,255,255,.35);
+  padding:12px 8px;border-radius:14px;cursor:pointer;font-family:inherit;font-weight:600;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0,0,0,.35);
+}
+
+.tabs button.active{
+  background:linear-gradient(135deg,#ff4fa3,#8a4dff);color:#fff;border-color:transparent;
+  box-shadow:0 6px 18px rgba(255,79,163,.55);
+}
+
+#viewPlay, #viewBoard, #viewAdmin{
+  max-width:440px;margin:0 auto;
+  background:rgba(40,20,70,.55);
+  backdrop-filter: blur(14px);
+  border:1px solid rgba(255,255,255,.25);
+  padding:24px;border-radius:22px;
+  box-shadow:0 10px 40px rgba(0,0,0,.35), inset 0 0 20px rgba(255,255,255,.05);
+  max-height: 85vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* для Chrome / Edge / Safari */
+#viewPlay::-webkit-scrollbar,
+#viewBoard::-webkit-scrollbar,
+#viewAdmin::-webkit-scrollbar{
+  width: 8px;
+}
+#viewPlay::-webkit-scrollbar-track,
+#viewBoard::-webkit-scrollbar-track,
+#viewAdmin::-webkit-scrollbar-track{
+  background: transparent;
+}
+#viewPlay::-webkit-scrollbar-thumb,
+#viewBoard::-webkit-scrollbar-thumb,
+#viewAdmin::-webkit-scrollbar-thumb{
+  background: linear-gradient(180deg,#ff6fb5,#9d6bff);
+  border-radius: 10px;
+}
+
+/* для Firefox */
+#viewPlay, #viewBoard, #viewAdmin{
+  scrollbar-width: thin;
+  scrollbar-color: #9d6bff rgba(255,255,255,.1);
+}
+
+#viewBoard h2{text-align:center;font-size:1.5rem;margin-bottom:18px;}
+.leader-row{
+  display:flex;align-items:center;gap:14px;
+  background:rgba(255,255,255,.08);
+  padding:16px 18px;border-radius:16px;margin-bottom:12px;
+  font-size:1.2rem;
+}
+.leader-rank{font-size:1.5rem;width:32px;text-align:center;}
+.leader-name{flex:1;font-weight:700;}
+.leader-score{font-weight:700;color:#ffe27a;}
+
+input[type=text]{
+  width:100%;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.3);
+  background:rgba(0,0,0,.25);color:#fff;margin-bottom:12px;font-family:inherit;
+}
+
+select{
+  padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.3);
+  background:rgba(0,0,0,.25);color:#fff;margin:6px 6px 10px 0;font-family:inherit;
+}
+
+button{
+  background:linear-gradient(135deg,#ff6fb5,#9d6bff);color:#fff;border:none;
+  padding:13px 18px;border-radius:14px;font-weight:700;cursor:pointer;width:100%;
+  font-family:inherit;box-shadow:0 4px 14px rgba(255,111,181,.4);
+}
+
+#shotImg{width:100%;border-radius:16px;margin-bottom:12px;background:rgba(0,0,0,.3);
+height: 30vh; object-fit:cover; border:1px solid rgba(255,255,255,.2);}
+#shotImg[src=""]{display:none;}
+
+body.playing #playerName,
+  body.playing #startBtn{
+  display: none;
+} 
+
+#lightbox{
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.9);
+  z-index: 999;
+  padding: 20px;
+  cursor: zoom-out;
+  display: none;
+}
+
+#lightbox:not(.hidden){
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#lightboxImg{
+  max-width: 100%; max-height: 100%;
+  object-fit: contain;
+  border-radius: 12px;
+}
+
+#shotImg{
+  cursor: zoom-in;
+}
+
+
+#zipInput{
+  background:rgba(0,0,0,.25);color:#fff;border:1px solid rgba(255,255,255,.3);
+  border-radius:12px;padding:10px;width:100%;margin-bottom:10px;
+}
+
+#zipInput::file-selector-button{
+  background:linear-gradient(135deg,#ff6fb5,#9d6bff);color:#fff;border:none;
+  padding:8px 14px;border-radius:10px;font-weight:700;cursor:pointer;margin-right:10px;}
+
+  input[type=text], select, button{
+  box-sizing: border-box;
+}
+
+.hidden{display:none;}
+
+@media (max-width: 480px){
+
+  body{
+    background-image: linear-gradient(rgba(30,10,50,.15), rgba(30,10,50,.15)), url('bg-mobile.jpg');
+    background-position: center;
+    justify-content: flex-start;
+    padding: 12px;
+    padding-top: 18vh;
+    padding-bottom: 12px;
+  }
+
+  body.playing #viewPlay{
+  margin-top: 4vh;
+  max-width: 92%;
+  max-height: 72vh;
+  }
+
+  body.playing #shotImg{
+  height: 42vh;
+  }
+
+  body.playing #shotImg{
+    height: auto;
+    max-height: 50vh;
+    width: 100%;
+    object-fit: contain;
+    background: transparent;
+  }
+
+  h1{
+    font-size: 1.4rem;
+    position: absolute;
+    top: 12px; left: 0; right: 0;
+  }
+
+  .tabs{
+    gap: 6px;
+  }
+  .tabs button{
+    font-size: 0.78rem;
+    padding: 10px 4px;
+    border-radius: 10px;
+  }
+
+  body.playing #playerName,
+  body.playing #startBtn{
+    display: none;
+  }
+
+  #viewPlay, #viewBoard, #viewAdmin{
+    max-width: 65%;          
+    margin-right: 3hv 0 0 0;     
+    padding: 18px;
+    border-radius: 18px;
+    max-height: 30vh;
+  }
+
+  #shotImg{
+    height: 22vh;
+  }
+
+  input[type=text], select, button{
+    font-size: 0.95rem;
+  }
+
+  .leader-row{
+    padding: 12px 14px;
+    font-size: 1rem;
+  }
+}
+    </style>
+    </head>
+    <body>
+
+     <div class = "tabs">
+        <button id = "tabPlay" onclick="switchTab('play')">Лудить</button>
+        <button id = "tabBoard" onclick="switchTab('board')">Таблица шарящих</button>
+        <button id = "tabAdmin" onclick="switchTab('admin')">Нам надо больше скринов</button>
+    </div>
+
+    <div id="viewPlay">
+        <input type="text" id="playerName" placeholder="Никчански">
+        <button id="startBtn" onclick="startGame()">Начать игру</button>
+
+        <img id="shotImg" src="" width="400" onclick="openLightbox(this.src)">
+
+        <select id="seasonSel"></select>
+        <select id="episodeSel"></select>
+        <button onclick="submitGuess()">Ответить</button>
+
+        <p id="feedback"></p>
+    </div>
+
+    <div id="lightbox" class="hidden" onclick="closeLightbox()">
+    <img id="lightboxImg" src="">
+    </div>
+
+    <div id="viewBoard" class="hidden">
+      <h2>🏆 Таблица шарящих</h2>
+      <div id="leaderList"></div>
+    </div>
+  </div>
+
+ 
+  <div id="viewAdmin" class="hidden">
+    <p style="font-size:0.85rem;color:var(--muted);margin-bottom:10px;">
+      Имена файлов в архиве: S01E05_1.jpg, S01E05_2.jpg, S01E05_3.jpg
+      (сезон, серия, номер подсказки от 1 до 3)
+    </p>
+    <input type="file" id="zipInput" accept=".zip">
+    <button onclick="uploadZip()">Загрузить в базу</button>
+    <div id="uploadLog"></div>
+  </div>
+
+
+  <script>
+  /* ===== FIREBASE ===== */
+  const firebaseConfig = {
+    apiKey: "AIzaSyDMih8K0AvtNGGqmAya7l-znFqSqipgxKs",
+    authDomain: "dateees.firebaseapp.com",
+    projectId: "dateees",
+    storageBucket: "dateees.firebasestorage.app",
+    messagingSenderId: "772464493540",
+    appId: "1:772464493540:web:ac95eac6b14c4dc919bdf1"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+
+  /* ===== ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК ===== */
+    function switchTab(name){
+    document.getElementById('viewPlay').classList.toggle('hidden', name !== 'play');
+    document.getElementById('viewBoard').classList.toggle('hidden', name !== 'board');
+    document.getElementById('viewAdmin').classList.toggle('hidden', name !== 'admin');
+
+    document.getElementById('tabPlay').classList.toggle('active', name === 'play');
+    document.getElementById('tabBoard').classList.toggle('active', name === 'board');
+    document.getElementById('tabAdmin').classList.toggle('active', name === 'admin');
+
+    if(name === 'board') loadLeaderboard();
+  }
+
+  /* ===== ВЫПАДАЮЩИЕ СПИСКИ ===== */
+  function fillSelects(){
+    const seasonSel = document.getElementById('seasonSel');
+    const episodeSel = document.getElementById('episodeSel');
+    seasonSel.innerHTML = '';
+    for(let s = 1; s <= 9; s++){
+      seasonSel.innerHTML += `<option value="${s}">Сезон ${s}</option>`;
+    }
+    episodeSel.innerHTML = '';
+    for(let e = 1; e <= 26; e++){
+      episodeSel.innerHTML += `<option value="${e}">Серия ${e}</option>`;
+    }
+  }
+  fillSelects();
+
+  /* ===== ЗАГРУЗКА И ГРУППИРОВКА СКРИНШОТОВ ===== */
+  let episodePool = [];   // [{season, episode, shots:[img1,img2,img3]}, ...]
+
+  async function loadShots(){
+    const snapshot = await db.collection('screenshots').get();
+    const raw = snapshot.docs.map(doc => doc.data());
+
+    const grouped = {};
+    raw.forEach(s => {
+      const key = s.season + '-' + s.episode;
+      if(!grouped[key]) grouped[key] = { season: s.season, episode: s.episode, shots: [] };
+      grouped[key].shots[s.hint - 1] = s.img;
+    });
+
+    episodePool = Object.values(grouped).filter(e => e.shots.some(Boolean));
+    console.log('Загружено серий с подсказками:', episodePool.length);
+  }
+  loadShots();
+
+  /* ===== ИГРОВАЯ ЛОГИКА ===== */
+  let currentEpisode = null;
+  let hintLevel = 0;
+  let totalScore = 0;
+  let roundsPlayed = 0;
+  const ROUNDS_TOTAL = 10;
+  const POINTS = [5, 3, 1];
+
+  function startGame(){
+    if(episodePool.length < 1){ alert('Пока маловато серий в базе'); return; }
+    document.body.classList.add('playing');
+    totalScore = 0;
+    roundsPlayed = 0;
+    nextRound();
+  }
+
+  function nextRound(){
+    if(roundsPlayed >= ROUNDS_TOTAL){ endGame(); return; }
+    currentEpisode = episodePool[Math.floor(Math.random() * episodePool.length)];
+    hintLevel = 0;
+    showHint();
+  }
+
+  function showHint(){
+    const img = currentEpisode.shots[hintLevel] || currentEpisode.shots[0];
+    document.getElementById('shotImg').src = img;
+    document.getElementById('feedback').textContent =
+      `Подсказка ${hintLevel+1} из 3 · за верный ответ сейчас: ${POINTS[hintLevel]} баллов`;
+  }
+
+  function submitGuess(){
+    const s = parseInt(document.getElementById('seasonSel').value);
+    const e = parseInt(document.getElementById('episodeSel').value);
+    const feedback = document.getElementById('feedback');
+
+    const correct = (s === currentEpisode.season && e === currentEpisode.episode);
+
+    if(correct){
+      totalScore += POINTS[hintLevel];
+      feedback.textContent = `Ну ты лега! +${POINTS[hintLevel]} баллов. Счёт: ${totalScore}`;
+      roundsPlayed++;
+      setTimeout(nextRound, 1500);
+    } else if(hintLevel < 2){
+      hintLevel++;
+      showHint();
+    } else {
+      feedback.textContent = `Думай дальше. Было: сезон ${currentEpisode.season}, серия ${currentEpisode.episode}`;
+      roundsPlayed++;
+      setTimeout(nextRound, 1800);
+    }
+  }
+
+  async function endGame(){
+    const name = document.getElementById('playerName').value.trim() || 'Аноним';
+    await db.collection('scores').add({ name, score: totalScore, ts: Date.now() });
+    document.body.classList.remove('playing');
+    alert(`Игра окончена! Итоговый счёт: ${totalScore}`);
+  }
+    
+    /* ===== ЗАГРУЗКА АРХИВА СО СКРИНАМИ ===== */
+  function resizeToBase64(file){
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const reader = new FileReader();
+      reader.onload = e => { img.src = e.target.result; };
+      reader.onerror = reject;
+      img.onload = () => {
+        const maxW = 720;
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.65));
+      };
+      img.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function uploadZip(){
+    const fileInput = document.getElementById('zipInput');
+    const log = document.getElementById('uploadLog');
+    if(!fileInput.files.length){ alert('Выбери .zip файл'); return; }
+    log.textContent = 'Распаковываю архив...';
+
+    const zip = await JSZip.loadAsync(fileInput.files[0]);
+    const entries = Object.values(zip.files).filter(f => !f.dir && /\.(jpe?g|png|webp)$/i.test(f.name));
+
+    let batch = db.batch();
+    let inBatch = 0, done = 0, skipped = 0;
+
+    for(const entry of entries){
+      const match = entry.name.match(/S(\d{1,2}).?E(\d{1,3})_(\d)/i);
+      if(!match){ skipped++; continue; }
+
+      const season = parseInt(match[1]);
+      const episode = parseInt(match[2]);
+      const hint = parseInt(match[3]);
+
+      const blob = await entry.async('blob');
+      const file = new File([blob], entry.name);
+      const img = await resizeToBase64(file);
+
+      const ref = db.collection('screenshots').doc();
+      batch.set(ref, { season, episode, hint, img, name: entry.name });
+      inBatch++; done++;
+
+      if(inBatch >= 8){
+        await batch.commit();
+        batch = db.batch();
+        inBatch = 0;
+        log.textContent = `Загружено ${done} из ${entries.length}...`;
+      }
+    }
+    if(inBatch > 0) await batch.commit();
+
+    log.textContent = `Готово! Загружено ${done}, пропущено (не распознано имя) ${skipped}.`;
+    await loadShots();
+  }
+
+    /* ===== ТАБЛИЦА ЛИДЕРОВ ===== */
+ async function loadLeaderboard(){
+  const list = document.getElementById('leaderList');
+  list.innerHTML = 'Загрузка...';
+  const snapshot = await db.collection('scores').orderBy('score','desc').limit(20).get();
+  if(snapshot.empty){ list.innerHTML = '<p style="text-align:center;opacity:.7;">Пока никто не играл</p>'; return; }
+  const medals = ['🥇','🥈','🥉'];
+  list.innerHTML = snapshot.docs.map((doc,i) => {
+    const v = doc.data();
+    return `<div class="leader-row">
+              <span class="leader-rank">${medals[i] || (i+1)+'.'}</span>
+              <span class="leader-name">${v.name}</span>
+              <span class="leader-score">${v.score}</span>
+            </div>`;
+  }).join('');
+}
+
+  function openLightbox(src){
+  if(!src) return;
+  document.getElementById('lightboxImg').src = src;
+  document.getElementById('lightbox').classList.remove('hidden');
+  }
+
+  function closeLightbox(){
+  document.getElementById('lightbox').classList.add('hidden');
+  }
+  
+  </script>
+  
+  </body>
+</html>
