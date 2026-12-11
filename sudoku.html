@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#382052">
+    <title>My Little Pony Sudoku</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/sudoku.css">
+</head>
+<body>
+    <main class="page">
+        <header class="topbar">
+            <a class="back-button" href="index.html">← На главную</a>
+            <div class="brand">MY LITTLE PONY <span>SUDOKU</span></div>
+            <div class="topbar-spacer"></div>
+        </header>
+
+        <section class="intro">
+            <p class="eyebrow">FRIENDSHIP IS MAGIC</p>
+            <h1>Поняшное судоку</h1>
+            <p class="subtitle">Расставь всех персонажей по правилам судоку!</p>
+        </section>
+
+        <section class="game-layout">
+            <div class="game-panel">
+                <div class="game-toolbar">
+                    <div class="difficulty-wrap">
+                        <label for="difficulty">Сложность</label>
+                        <select id="difficulty">
+                            <option value="easy">Лёгкая</option>
+                            <option value="medium" selected>Средняя</option>
+                            <option value="hard">Сложная</option>
+                            <option value="expert">Эксперт</option>
+                        </select>
+                    </div>
+                    <button id="new-game" class="secondary-button">Новая игра</button>
+                </div>
+
+                <div class="status-row">
+                    <div class="stat"><span>ВРЕМЯ</span><strong id="timer">00:00</strong></div>
+                    <div class="stat"><span>ЗАПОЛНЕНО</span><strong id="progress">0 / 81</strong></div>
+                    <div class="stat"><span>ОШИБКИ</span><strong id="mistakes">0</strong></div>
+                </div>
+
+                <div id="sudoku-board" class="sudoku-board" aria-label="Игровое поле судоку"></div>
+
+                <p id="message" class="message" aria-live="polite">Выбери персонажа, а затем клетку на поле.</p>
+
+                <div class="character-area">
+                    <div class="character-heading">
+                        <h2>Выбери персонажа</h2>
+                        <span>1–9</span>
+                    </div>
+                    <div id="character-picker" class="character-picker"></div>
+                </div>
+
+                <div class="game-actions">
+                    <button id="erase" class="secondary-button">⌫ Очистить клетку</button>
+                    <button id="check" class="primary-button">Проверить игру</button>
+                </div>
+            </div>
+
+            <aside class="side-panel">
+                <div class="side-card">
+                    <h2>Как играть?</h2>
+                    <ol>
+                        <li>Выбери одного из девяти персонажей.</li>
+                        <li>Нажми на пустую клетку, чтобы поставить его.</li>
+                        <li>В каждой строке, колонке и квадрате 3×3 все персонажи должны встречаться ровно один раз.</li>
+                    </ol>
+                </div>
+                <div class="side-card note-card">
+                    <h2>Подсказка</h2>
+                    <p>Нажми на уже заполненную клетку, чтобы увидеть связанные с ней строку, колонку и квадрат.</p>
+                    <p>Начальные персонажи нельзя удалить или заменить.</p>
+                </div>
+            </aside>
+        </section>
+
+        <footer>MY LITTLE PONY SUDOKU · MADE WITH MAGIC ✦</footer>
+    </main>
+
+    <script src="js/sudoku.js"></script>
+</body>
+</html>

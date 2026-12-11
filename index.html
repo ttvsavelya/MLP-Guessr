@@ -11,6 +11,7 @@
     <style>
      html, body{
   height:100%; overflow:hidden; margin:0;
+  scroll-behavior: smooth;
 }
 body{
   box-sizing: border-box;
@@ -40,7 +41,7 @@ h1{
   box-shadow:0 6px 18px rgba(255,79,163,.55);
 }
 
-#viewPlay, #viewBoard, #viewAdmin{
+#viewPlay, #viewBoard, #viewAdmin {
   max-width:440px;margin:0 auto;
   background:rgba(40,20,70,.55);
   backdrop-filter: blur(14px);
@@ -231,6 +232,7 @@ body.playing #playerName,
         <button id = "tabPlay" onclick="switchTab('play')">Лудить</button>
         <button id = "tabBoard" onclick="switchTab('board')">Таблица шарящих</button>
         <button id = "tabAdmin" onclick="switchTab('admin')">Нам надо больше скринов</button>
+        <button id = "tabSudoku" onclick="window.location.href='sudoku.html'">MLP судоку</button>
     </div>
 
     <div id="viewPlay">
