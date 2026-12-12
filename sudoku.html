@@ -5,9 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#382052">
     <title>My Little Pony Sudoku</title>
-
     <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/sudoku.css">
+    <link rel="stylesheet" href="css/player.css">
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="js/firebase.js"></script>
+    <script src="js/player.js"></script>
 </head>
 <body>
     <main class="page">
@@ -33,32 +37,32 @@
                             <option value="medium" selected>Средняя</option>
                             <option value="hard">Сложная</option>
                             <option value="expert">Эксперт</option>
+                            <option value="linsunya">Линсуня</option>
                         </select>
                     </div>
-                    <button id="new-game" class="secondary-button">Новая игра</button>
+                    <button id="new-game" class="secondary-button" type="button">Новая игра</button>
                 </div>
 
                 <div class="status-row">
                     <div class="stat"><span>ВРЕМЯ</span><strong id="timer">00:00</strong></div>
                     <div class="stat"><span>ЗАПОЛНЕНО</span><strong id="progress">0 / 81</strong></div>
-                    <div class="stat"><span>ОШИБКИ</span><strong id="mistakes">0</strong></div>
+                    <div class="stat"><span>ОШИБКИ</span><strong id="mistakes">0 / 3</strong></div>
                 </div>
 
                 <div id="sudoku-board" class="sudoku-board" aria-label="Игровое поле судоку"></div>
-
-                <p id="message" class="message" aria-live="polite">Выбери персонажа, а затем клетку на поле.</p>
+                <p id="message" class="message" aria-live="polite">Загружаем персонажей…</p>
 
                 <div class="character-area">
                     <div class="character-heading">
                         <h2>Выбери персонажа</h2>
-                        <span>1–9</span>
+                        <span>9 случайных из каталога</span>
                     </div>
                     <div id="character-picker" class="character-picker"></div>
                 </div>
 
                 <div class="game-actions">
-                    <button id="erase" class="secondary-button">⌫ Очистить клетку</button>
-                    <button id="check" class="primary-button">Проверить игру</button>
+                    <button id="erase" class="secondary-button" type="button">⌫ Очистить клетку</button>
+                    <button id="check" class="primary-button" type="button">Проверить игру</button>
                 </div>
             </div>
 
@@ -66,48 +70,31 @@
                 <div class="side-card">
                     <h2>Как играть?</h2>
                     <ol>
-                        <li>Выбери одного из девяти персонажей.</li>
-                        <li>Нажми на пустую клетку, чтобы поставить его.</li>
-                        <li>В каждой строке, колонке и квадрате 3×3 все персонажи должны встречаться ровно один раз.</li>
+                        <li>Выбери пустую клетку.</li>
+                        <li>Нажми на карточку персонажа, чтобы поставить его.</li>
+                        <li>В каждой строке, колонке и квадрате 3×3 каждый персонаж должен встречаться ровно один раз.</li>
+                        <li>После трёх ошибок игра закончится.</li>
                     </ol>
                 </div>
                 <div class="side-card note-card">
                     <h2>Подсказка</h2>
-                    <p>Нажми на уже заполненную клетку, чтобы увидеть связанные с ней строку, колонку и квадрат.</p>
+                    <p>Счётчик на карточке показывает, сколько экземпляров персонажа ещё можно поставить.</p>
                     <p>Начальные персонажи нельзя удалить или заменить.</p>
                 </div>
             </aside>
         </section>
 
-              <!-- Окно окончания игры -->
         <div id="game-over-modal" class="modal-overlay" hidden>
             <div class="modal-card">
                 <div class="modal-icon">💔</div>
-
                 <p class="modal-eyebrow">FRIENDSHIP IS MAGIC</p>
-
                 <h2>Игра окончена!</h2>
-
-                <p class="modal-description">
-                    К сожалению, ты допустил три ошибки.
-                    Попробуй ещё раз!
-                </p>
-
+                <p class="modal-description">К сожалению, ты допустил три ошибки. Попробуй ещё раз!</p>
                 <div class="modal-stats">
-                    <div class="modal-stat">
-                        <span>ВРЕМЯ</span>
-                        <strong id="final-time">00:00</strong>
-                    </div>
-
-                    <div class="modal-stat">
-                        <span>ОШИБКИ</span>
-                        <strong id="final-mistakes">3 / 3</strong>
-                    </div>
+                    <div class="modal-stat"><span>ВРЕМЯ</span><strong id="final-time">00:00</strong></div>
+                    <div class="modal-stat"><span>ОШИБКИ</span><strong id="final-mistakes">3 / 3</strong></div>
                 </div>
-
-                <button id="restart-after-loss" class="primary-button">
-                    Начать новую игру
-                </button>
+                <button id="restart-after-loss" class="primary-button" type="button">Начать новую игру</button>
             </div>
         </div>
 

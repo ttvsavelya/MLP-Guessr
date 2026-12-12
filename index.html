@@ -1,492 +1,356 @@
 <!DOCTYPE html>
 <html lang="ru">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>My Little Pony Guessr</title>
-        <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-firestore-compat.js"></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-        <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&display=swap" rel="stylesheet">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#382052">
+    <title>My Little Pony Guessr</title>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/player.css">
     <style>
-     html, body{
-  height:100%; overflow:hidden; margin:0;
-  scroll-behavior: smooth;
-}
-body{
-  box-sizing: border-box;
-  font-family:'Baloo 2', Arial, sans-serif;
-  background: linear-gradient(rgba(30,10,50,.15), rgba(30,10,50,.15)), url('bg.jpg') center/cover no-repeat;
-  color:#fff; padding:20px;
-  display:flex; flex-direction:column; justify-content:flex-end;
-  padding-bottom: 12vh;
-}
-
-h1{
-  text-align:center; font-size:2.2rem; font-weight:700; margin-bottom:20px;
-  color:#fff0fa;
-  text-shadow: 0 0 10px #ff8fd1, 0 0 20px #c77dff, 0 2px 4px rgba(0,0,0,.4);
-}
-
-.tabs{display:flex;gap:10px;max-width:440px;margin:0 auto 20px;}
-.tabs button{
-  flex:1;background:rgba(20,10,40,.55);color:#fff0fa;border:1px solid rgba(255,255,255,.35);
-  padding:12px 8px;border-radius:14px;cursor:pointer;font-family:inherit;font-weight:600;
-  backdrop-filter: blur(6px);
-  box-shadow: 0 4px 14px rgba(0,0,0,.35);
-}
-
-.tabs button.active{
-  background:linear-gradient(135deg,#ff4fa3,#8a4dff);color:#fff;border-color:transparent;
-  box-shadow:0 6px 18px rgba(255,79,163,.55);
-}
-
-#viewPlay, #viewBoard, #viewAdmin {
-  max-width:440px;margin:0 auto;
-  background:rgba(40,20,70,.55);
-  backdrop-filter: blur(14px);
-  border:1px solid rgba(255,255,255,.25);
-  padding:24px;border-radius:22px;
-  box-shadow:0 10px 40px rgba(0,0,0,.35), inset 0 0 20px rgba(255,255,255,.05);
-  max-height: 85vh;
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
-.listChose{display:flex;gap:10px;max-width:440px;margin:0 auto 20px;}
-
-
-
-/* для Chrome / Edge / Safari */
-#viewPlay::-webkit-scrollbar,
-#viewBoard::-webkit-scrollbar,
-#viewAdmin::-webkit-scrollbar{
-  width: 8px;
-}
-#viewPlay::-webkit-scrollbar-track,
-#viewBoard::-webkit-scrollbar-track,
-#viewAdmin::-webkit-scrollbar-track{
-  background: transparent;
-}
-#viewPlay::-webkit-scrollbar-thumb,
-#viewBoard::-webkit-scrollbar-thumb,
-#viewAdmin::-webkit-scrollbar-thumb{
-  background: linear-gradient(180deg,#ff6fb5,#9d6bff);
-  border-radius: 10px;
-}
-
-/* для Firefox */
-#viewPlay, #viewBoard, #viewAdmin{
-  scrollbar-width: thin;
-  scrollbar-color: #9d6bff rgba(255,255,255,.1);
-}
-
-#viewBoard h2{text-align:center;font-size:1.5rem;margin-bottom:18px;}
-.leader-row{
-  display:flex;align-items:center;gap:14px;
-  background:rgba(255,255,255,.08);
-  padding:16px 18px;border-radius:16px;margin-bottom:12px;
-  font-size:1.2rem;
-}
-.leader-rank{font-size:1.5rem;width:32px;text-align:center;}
-.leader-name{flex:1;font-weight:700;}
-.leader-score{font-weight:700;color:#ffe27a;}
-
-input[type=text]{
-  width:100%;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.3);
-  background:rgba(0,0,0,.25);color:#fff;margin-bottom:12px;font-family:inherit;
-}
-
-select{
-  padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.3);
-  background:rgba(0,0,0,.25);color:#fff;margin:6px 6px 10px 0;font-family:inherit;
-}
-
-button{
-  background:linear-gradient(135deg,#ff6fb5,#9d6bff);color:#fff;border:none;
-  padding:13px 18px;border-radius:14px;font-weight:700;cursor:pointer;width:100%;
-  font-family:inherit;box-shadow:0 4px 14px rgba(255,111,181,.4);
-}
-
-#shotImg{width:100%;border-radius:16px;margin-bottom:12px;background:rgba(0,0,0,.3);
-height: 30vh; object-fit:cover; border:1px solid rgba(255,255,255,.2);}
-#shotImg[src=""]{display:none;}
-
-body.playing #playerName,
-  body.playing #startBtn{
-  display: none;
-} 
-
-#lightbox{
-  position: fixed; inset: 0;
-  background: rgba(0,0,0,.9);
-  z-index: 999;
-  padding: 20px;
-  cursor: zoom-out;
-  display: none;
-}
-
-#lightbox:not(.hidden){
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-#lightboxImg{
-  max-width: 100%; max-height: 100%;
-  object-fit: contain;
-  border-radius: 12px;
-}
-
-#shotImg{
-  cursor: zoom-in;
-}
-
-
-#zipInput{
-  background:rgba(0,0,0,.25);color:#fff;border:1px solid rgba(255,255,255,.3);
-  border-radius:12px;padding:10px;width:100%;margin-bottom:10px;
-}
-
-#zipInput::file-selector-button{
-  background:linear-gradient(135deg,#ff6fb5,#9d6bff);color:#fff;border:none;
-  padding:8px 14px;border-radius:10px;font-weight:700;cursor:pointer;margin-right:10px;}
-
-  input[type=text], select, button{
-  box-sizing: border-box;
-}
-
-.hidden{display:none;}
-
-@media (max-width: 480px){
-
-  body{
-    background-image: linear-gradient(rgba(30,10,50,.15), rgba(30,10,50,.15)), url('bg-mobile.jpg');
-    background-position: center;
-    justify-content: flex-start;
-    padding: 12px;
-    padding-top: 18vh;
-    padding-bottom: 12px;
-  }
-
-  body.playing #viewPlay{
-  margin-top: 4vh;
-  max-width: 92%;
-  max-height: 72vh;
-  }
-
-  body.playing #shotImg{
-  height: 42vh;
-  }
-
-  body.playing #shotImg{
-    height: auto;
-    max-height: 50vh;
-    width: 100%;
-    object-fit: contain;
-    background: transparent;
-  }
-
-  h1{
-    font-size: 1.4rem;
-    position: absolute;
-    top: 12px; left: 0; right: 0;
-  }
-
-  .tabs{
-    gap: 6px;
-  }
-  .tabs button{
-    font-size: 0.78rem;
-    padding: 10px 4px;
-    border-radius: 10px;
-  }
-
-  body.playing #playerName,
-  body.playing #startBtn{
-    display: none;
-  }
-
-  #viewPlay, #viewBoard, #viewAdmin{
-    max-width: 65%;          
-    margin-right: 3hv 0 0 0;     
-    padding: 18px;
-    border-radius: 18px;
-    max-height: 30vh;
-  }
-
-  #shotImg{
-    height: 22vh;
-  }
-
-  input[type=text], select, button{
-    font-size: 0.95rem;
-  }
-
-  .leader-row{
-    padding: 12px 14px;
-    font-size: 1rem;
-  }
-}
+        * { box-sizing: border-box; }
+        html, body { min-height:100%; margin:0; }
+        body {
+            min-height:100vh; padding:24px 18px 7vh; display:flex; flex-direction:column;
+            justify-content:flex-end; color:#fff; font-family:'Baloo 2',Arial,sans-serif;
+            background:linear-gradient(rgba(30,10,50,.18),rgba(30,10,50,.22)),url('bg.jpg') center/cover no-repeat fixed;
+        }
+        h1 { margin:0 0 20px; text-align:center; font-size:clamp(1.7rem,4vw,2.4rem); color:#fff0fa; text-shadow:0 0 10px #ff8fd1,0 0 20px #c77dff,0 2px 4px rgba(0,0,0,.4); }
+        .tabs { display:flex; gap:9px; width:min(620px,100%); margin:0 auto 18px; }
+        .tabs button,.main-button,.action-button { color:#fff; border:1px solid rgba(255,255,255,.25); border-radius:14px; cursor:pointer; font:inherit; font-weight:700; }
+        .tabs button { flex:1; padding:11px 8px; background:rgba(20,10,40,.62); backdrop-filter:blur(8px); }
+        .tabs button.active { background:linear-gradient(135deg,#ff4fa3,#8a4dff); border-color:transparent; box-shadow:0 6px 18px rgba(255,79,163,.35); }
+        #viewPlay,#viewBoard,#viewAdmin {
+            width:min(520px,100%); max-height:78vh; overflow:auto; margin:0 auto;
+            padding:22px; border:1px solid rgba(255,255,255,.25); border-radius:22px;
+            background:rgba(40,20,70,.68); backdrop-filter:blur(14px);
+            box-shadow:0 10px 40px rgba(0,0,0,.35),inset 0 0 20px rgba(255,255,255,.05);
+        }
+        .hidden { display:none !important; }
+        .main-button,.action-button { width:100%; padding:12px 16px; background:linear-gradient(135deg,#ff6fb5,#9d6bff); box-shadow:0 4px 14px rgba(255,111,181,.28); }
+        .action-button { background:rgba(255,255,255,.13); box-shadow:none; }
+        select,input[type=text],input[type=file] { width:100%; margin:8px 0 12px; padding:11px 12px; color:#fff; background:rgba(0,0,0,.25); border:1px solid rgba(255,255,255,.3); border-radius:12px; font:inherit; }
+        select option { color:#241333; }
+        #shotImg { display:block; width:100%; max-height:42vh; object-fit:contain; margin:0 auto 12px; border-radius:16px; background:rgba(0,0,0,.3); border:1px solid rgba(255,255,255,.2); cursor:zoom-in; }
+        #shotImg[src=''] { display:none; }
+        #feedback { min-height:26px; margin:12px 0 0; text-align:center; }
+        #viewBoard h2,#viewAdmin h2 { margin:0 0 16px; text-align:center; }
+        .listChose { display:flex; gap:10px; margin:0 0 16px; }
+        .listChose button { flex:1; }
+        .leader-row { display:flex; align-items:center; gap:12px; margin-bottom:10px; padding:13px 15px; border-radius:15px; background:rgba(255,255,255,.09); }
+        .leader-rank { width:30px; text-align:center; font-size:1.3rem; }
+        .leader-name { flex:1; min-width:0; overflow-wrap:anywhere; font-weight:700; }
+        .leader-score { color:#ffe27a; font-weight:800; font-variant-numeric:tabular-nums; }
+        #lightbox { position:fixed; inset:0; z-index:2000; display:none; align-items:center; justify-content:center; padding:20px; background:rgba(0,0,0,.9); cursor:zoom-out; }
+        #lightbox:not(.hidden) { display:flex; }
+        #lightboxImg { max-width:100%; max-height:100%; object-fit:contain; border-radius:12px; }
+        #uploadLog { margin-top:12px; overflow-wrap:anywhere; }
+        .hint-label { opacity:.75; font-size:.9rem; }
+        @media(max-width:600px) {
+            body { justify-content:flex-start; padding:17vh 10px 12px; background-image:linear-gradient(rgba(30,10,50,.18),rgba(30,10,50,.22)),url('bg-mobile.jpg'); }
+            h1 { position:absolute; top:10px; left:0; right:0; font-size:1.45rem; }
+            .tabs { gap:5px; }
+            .tabs button { padding:9px 4px; font-size:.76rem; border-radius:10px; }
+            #viewPlay,#viewBoard,#viewAdmin { width:min(100%,520px); padding:16px; max-height:72vh; }
+            .leader-row { padding:11px 12px; font-size:.95rem; }
+        }
     </style>
-    </head>
-    <body>
+</head>
+<body>
+    <h1>My Little Pony Guessr</h1>
 
-     <div class = "tabs">
-        <button id = "tabPlay" onclick="switchTab('play')">Лудить</button>
-        <button id = "tabBoard" onclick="switchTab('board')">Таблица шарящих</button>
-        <button id = "tabAdmin" onclick="switchTab('admin')">Нам надо больше скринов</button>
-        <button id = "tabSudoku" onclick="window.location.href='sudoku.html'">MLP судоку</button>
-    </div>
+    <nav class="tabs">
+        <button id="tabPlay" class="active" type="button" onclick="switchTab('play')">Угадать</button>
+        <button id="tabBoard" type="button" onclick="switchTab('board')">Рейтинг</button>
+        <button id="tabAdmin" type="button" onclick="switchTab('admin')">Скриншоты</button>
+        <button type="button" onclick="window.location.href='sudoku.html'">Судоку</button>
+    </nav>
 
-    <div id="viewPlay">
-        <input type="text" id="playerName" placeholder="Никчански">
-        <button id="startBtn" onclick="startGame()">Начать игру</button>
-
-        <img id="shotImg" src="" width="400" onclick="openLightbox(this.src)">
-
+    <section id="viewPlay">
+        <button id="startBtn" class="main-button" type="button" onclick="startGame()">Начать игру</button>
+        <img id="shotImg" src="" alt="Кадр из мультсериала" onclick="openLightbox(this.src)">
+        <label for="seasonSel">Сезон</label>
         <select id="seasonSel"></select>
+        <label for="episodeSel">Серия</label>
         <select id="episodeSel"></select>
-        <button onclick="submitGuess()">Ответить</button>
+        <button class="main-button" type="button" onclick="submitGuess()">Ответить</button>
+        <p id="feedback" aria-live="polite">Нажми «Начать игру», чтобы получить первый кадр.</p>
+    </section>
 
-        <p id="feedback"></p>
-    </div>
+    <section id="viewBoard" class="hidden">
+        <h2>🏆 Таблица шарящих</h2>
+        <div class="listChose">
+            <button id="leaderGuessr" class="main-button" type="button" onclick="chooseLeaderboard('guessr')">Guessr</button>
+            <button id="leaderSudoku" class="action-button" type="button" onclick="chooseLeaderboard('sudoku')">Sudoku</button>
+        </div>
+        <div id="leaderList" aria-live="polite"></div>
+    </section>
+
+    <section id="viewAdmin" class="hidden">
+        <h2>Загрузка скриншотов</h2>
+        <p class="hint-label">Имена файлов в архиве: S01E05_1.jpg, S01E05_2.jpg, S01E05_3.jpg (сезон, серия, подсказка от 1 до 3).</p>
+        <input type="file" id="zipInput" accept=".zip">
+        <button class="main-button" type="button" onclick="uploadZip()">Загрузить в базу</button>
+        <div id="uploadLog"></div>
+    </section>
 
     <div id="lightbox" class="hidden" onclick="closeLightbox()">
-    <img id="lightboxImg" src="">
+        <img id="lightboxImg" src="" alt="Увеличенный кадр">
     </div>
 
-    <div id="viewBoard" class="hidden">
-      <h2>🏆 Таблица шарящих</h2>
-      <div class="listChose">
-        <button id="leaderGuessr" onclick="switchTab('boardGuessr')">Guessr</button>
-        <button id="leaderSudoku" onclick="switchTab('boardSudoku')">Sudoku</button>
-      </div>
-      <div id="leaderList"></div>
-    </div>
-  </div>
+    <script src="js/firebase.js"></script>
+    <script src="js/player.js"></script>
+    <script>
+        const db = window.db;
+        let currentLeaderboard = "guessr";
 
- 
-  <div id="viewAdmin" class="hidden">
-    <p style="font-size:0.85rem;color:var(--muted);margin-bottom:10px;">
-      Имена файлов в архиве: S01E05_1.jpg, S01E05_2.jpg, S01E05_3.jpg
-      (сезон, серия, номер подсказки от 1 до 3)
-    </p>
-    <input type="file" id="zipInput" accept=".zip">
-    <button onclick="uploadZip()">Загрузить в базу</button>
-    <div id="uploadLog"></div>
-  </div>
+        function switchTab(name) {
+            document.getElementById('viewPlay').classList.toggle('hidden', name !== 'play');
+            document.getElementById('viewBoard').classList.toggle('hidden', name !== 'board');
+            document.getElementById('viewAdmin').classList.toggle('hidden', name !== 'admin');
+            document.getElementById('tabPlay').classList.toggle('active', name === 'play');
+            document.getElementById('tabBoard').classList.toggle('active', name === 'board');
+            document.getElementById('tabAdmin').classList.toggle('active', name === 'admin');
+            if (name === 'board') loadLeaderboard();
+        }
 
+        function chooseLeaderboard(game) {
+            currentLeaderboard = game;
+            document.getElementById('leaderGuessr').className = game === 'guessr' ? 'main-button' : 'action-button';
+            document.getElementById('leaderSudoku').className = game === 'sudoku' ? 'main-button' : 'action-button';
+            loadLeaderboard();
+        }
 
-  <script>
-  /* ===== FIREBASE ===== */
-  const firebaseConfig = {
-    apiKey: "AIzaSyDMih8K0AvtNGGqmAya7l-znFqSqipgxKs",
-    authDomain: "dateees.firebaseapp.com",
-    projectId: "dateees",
-    storageBucket: "dateees.firebasestorage.app",
-    messagingSenderId: "772464493540",
-    appId: "1:772464493540:web:ac95eac6b14c4dc919bdf1"
-  };
-  firebase.initializeApp(firebaseConfig);
-  const db = firebase.firestore();
+        async function loadLeaderboard() {
+            const list = document.getElementById('leaderList');
+            const scoreField = currentLeaderboard === 'guessr' ? 'guessrScore' : 'sudokuScore';
+            list.textContent = 'Загрузка рейтинга…';
 
-  /* ===== ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК ===== */
-    function switchTab(name){
-    document.getElementById('viewPlay').classList.toggle('hidden', name !== 'play');
-    document.getElementById('viewBoard').classList.toggle('hidden', name !== 'board');
-    document.getElementById('viewAdmin').classList.toggle('hidden', name !== 'admin');
+            try {
+                const snapshot = await db.collection('playerRatings')
+                    .orderBy(scoreField, 'desc')
+                    .limit(20)
+                    .get();
 
-    document.getElementById('tabPlay').classList.toggle('active', name === 'play');
-    document.getElementById('tabBoard').classList.toggle('active', name === 'board');
-    document.getElementById('tabAdmin').classList.toggle('active', name === 'admin');
+                list.innerHTML = '';
+                const players = snapshot.docs
+                    .map(doc => doc.data())
+                    .filter(player => Number(player[scoreField]) > 0);
 
-    if(name === 'board') loadLeaderboard();
-  }
+                if (!players.length) {
+                    list.textContent = 'Пока в этом рейтинге нет результатов.';
+                    return;
+                }
 
-  /* ===== ВЫПАДАЮЩИЕ СПИСКИ ===== */
-  function fillSelects(){
-    const seasonSel = document.getElementById('seasonSel');
-    const episodeSel = document.getElementById('episodeSel');
-    seasonSel.innerHTML = '';
-    for(let s = 1; s <= 9; s++){
-      seasonSel.innerHTML += `<option value="${s}">Сезон ${s}</option>`;
-    }
-    episodeSel.innerHTML = '';
-    for(let e = 1; e <= 26; e++){
-      episodeSel.innerHTML += `<option value="${e}">Серия ${e}</option>`;
-    }
-  }
-  fillSelects();
+                const medals = ['🥇', '🥈', '🥉'];
+                players.forEach((player, index) => {
+                    const row = document.createElement('div');
+                    row.className = 'leader-row';
+                    const rank = document.createElement('span');
+                    rank.className = 'leader-rank';
+                    rank.textContent = medals[index] || `${index + 1}.`;
+                    const name = document.createElement('span');
+                    name.className = 'leader-name';
+                    name.textContent = player.name || 'Игрок';
+                    const score = document.createElement('span');
+                    score.className = 'leader-score';
+                    score.textContent = `${Number(player[scoreField]) || 0} очков`;
+                    row.append(rank, name, score);
+                    list.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Ошибка загрузки рейтинга:', error);
+                list.textContent = 'Не удалось загрузить рейтинг. Проверь подключение и правила Firestore.';
+            }
+        }
 
-  /* ===== ЗАГРУЗКА И ГРУППИРОВКА СКРИНШОТОВ ===== */
-  let episodePool = [];   // [{season, episode, shots:[img1,img2,img3]}, ...]
+        function fillSelects() {
+            const seasonSel = document.getElementById('seasonSel');
+            const episodeSel = document.getElementById('episodeSel');
+            seasonSel.innerHTML = '';
+            episodeSel.innerHTML = '';
+            for (let season = 1; season <= 9; season++) {
+                seasonSel.add(new Option(`Сезон ${season}`, season));
+            }
+            for (let episode = 1; episode <= 26; episode++) {
+                episodeSel.add(new Option(`Серия ${episode}`, episode));
+            }
+        }
+        fillSelects();
 
-  async function loadShots(){
-    const snapshot = await db.collection('screenshots').get();
-    const raw = snapshot.docs.map(doc => doc.data());
+        let episodePool = [];
+        let currentEpisode = null;
+        let hintLevel = 0;
+        let totalScore = 0;
+        let roundsPlayed = 0;
+        let gameInProgress = false;
+        let gameSaving = false;
+        const ROUNDS_TOTAL = 10;
+        const POINTS = [5, 3, 1];
 
-    const grouped = {};
-    raw.forEach(s => {
-      const key = s.season + '-' + s.episode;
-      if(!grouped[key]) grouped[key] = { season: s.season, episode: s.episode, shots: [] };
-      grouped[key].shots[s.hint - 1] = s.img;
-    });
+        async function loadShots() {
+            try {
+                const snapshot = await db.collection('screenshots').get();
+                const grouped = {};
+                snapshot.docs.forEach(doc => {
+                    const shot = doc.data();
+                    const key = `${shot.season}-${shot.episode}`;
+                    if (!grouped[key]) grouped[key] = { season: shot.season, episode: shot.episode, shots: [] };
+                    grouped[key].shots[shot.hint - 1] = shot.img;
+                });
+                episodePool = Object.values(grouped).filter(item => item.shots.some(Boolean));
+                console.log('Загружено серий с подсказками:', episodePool.length);
+            } catch (error) {
+                console.error('Не удалось загрузить скриншоты:', error);
+                document.getElementById('feedback').textContent = 'Не удалось загрузить базу кадров из Firebase.';
+            }
+        }
+        loadShots();
 
-    episodePool = Object.values(grouped).filter(e => e.shots.some(Boolean));
-    console.log('Загружено серий с подсказками:', episodePool.length);
-  }
-  loadShots();
+        async function startGame() {
+            await window.ensurePlayerName();
+            if (episodePool.length < 1) {
+                alert('Пока в базе нет серий с кадрами.');
+                return;
+            }
+            totalScore = 0;
+            roundsPlayed = 0;
+            gameInProgress = true;
+            gameSaving = false;
+            document.getElementById('startBtn').textContent = 'Начать заново';
+            nextRound();
+        }
 
-  /* ===== ИГРОВАЯ ЛОГИКА ===== */
-  let currentEpisode = null;
-  let hintLevel = 0;
-  let totalScore = 0;
-  let roundsPlayed = 0;
-  const ROUNDS_TOTAL = 10;
-  const POINTS = [5, 3, 1];
+        function nextRound() {
+            if (roundsPlayed >= ROUNDS_TOTAL) {
+                endGame();
+                return;
+            }
+            currentEpisode = episodePool[Math.floor(Math.random() * episodePool.length)];
+            hintLevel = 0;
+            showHint();
+        }
 
-  function startGame(){
-    if(episodePool.length < 1){ alert('Пока маловато серий в базе'); return; }
-    document.body.classList.add('playing');
-    totalScore = 0;
-    roundsPlayed = 0;
-    nextRound();
-  }
+        function showHint() {
+            if (!currentEpisode) return;
+            const image = currentEpisode.shots[hintLevel] || currentEpisode.shots.find(Boolean);
+            document.getElementById('shotImg').src = image || '';
+            document.getElementById('feedback').textContent = `Подсказка ${hintLevel + 1} из 3 · за верный ответ сейчас: ${POINTS[hintLevel]} баллов`;
+        }
 
-  function nextRound(){
-    if(roundsPlayed >= ROUNDS_TOTAL){ endGame(); return; }
-    currentEpisode = episodePool[Math.floor(Math.random() * episodePool.length)];
-    hintLevel = 0;
-    showHint();
-  }
+        function submitGuess() {
+            if (!gameInProgress || !currentEpisode) {
+                document.getElementById('feedback').textContent = 'Сначала нажми «Начать игру».';
+                return;
+            }
+            const season = Number(document.getElementById('seasonSel').value);
+            const episode = Number(document.getElementById('episodeSel').value);
+            const feedback = document.getElementById('feedback');
+            const correct = season === currentEpisode.season && episode === currentEpisode.episode;
 
-  function showHint(){
-    const img = currentEpisode.shots[hintLevel] || currentEpisode.shots[0];
-    document.getElementById('shotImg').src = img;
-    document.getElementById('feedback').textContent =
-      `Подсказка ${hintLevel+1} из 3 · за верный ответ сейчас: ${POINTS[hintLevel]} баллов`;
-  }
+            if (correct) {
+                totalScore += POINTS[hintLevel];
+                feedback.textContent = `Ну ты лега! +${POINTS[hintLevel]} баллов. Счёт: ${totalScore}`;
+                roundsPlayed++;
+                setTimeout(nextRound, 1200);
+            } else if (hintLevel < 2) {
+                hintLevel++;
+                showHint();
+            } else {
+                feedback.textContent = `Раунд завершён. Правильный ответ: сезон ${currentEpisode.season}, серия ${currentEpisode.episode}.`;
+                roundsPlayed++;
+                setTimeout(nextRound, 1500);
+            }
+        }
 
-  function submitGuess(){
-    const s = parseInt(document.getElementById('seasonSel').value);
-    const e = parseInt(document.getElementById('episodeSel').value);
-    const feedback = document.getElementById('feedback');
+        async function endGame() {
+            if (gameSaving) return;
+            gameSaving = true;
+            gameInProgress = false;
+            try {
+                const result = await window.saveGameResult('guessr', totalScore, { roundsPlayed: ROUNDS_TOTAL });
+                document.getElementById('feedback').textContent = `Игра окончена! ${result.name}, твой результат: ${totalScore}. Очки добавлены в рейтинг Guessr.`;
+                alert(`Игра окончена! Итоговый счёт: ${totalScore}`);
+            } catch (error) {
+                console.error('Не удалось сохранить результат Guessr:', error);
+                document.getElementById('feedback').textContent = 'Игра окончена, но результат не удалось сохранить в Firebase.';
+                alert(`Игра окончена! Итоговый счёт: ${totalScore}. Не удалось сохранить рейтинг.`);
+            }
+        }
 
-    const correct = (s === currentEpisode.season && e === currentEpisode.episode);
+        function resizeToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const image = new Image();
+                const reader = new FileReader();
+                reader.onload = event => { image.src = event.target.result; };
+                reader.onerror = reject;
+                image.onload = () => {
+                    const maxWidth = 720;
+                    const scale = Math.min(1, maxWidth / image.width);
+                    const canvas = document.createElement('canvas');
+                    canvas.width = image.width * scale;
+                    canvas.height = image.height * scale;
+                    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+                    resolve(canvas.toDataURL('image/jpeg', 0.65));
+                };
+                image.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
 
-    if(correct){
-      totalScore += POINTS[hintLevel];
-      feedback.textContent = `Ну ты лега! +${POINTS[hintLevel]} баллов. Счёт: ${totalScore}`;
-      roundsPlayed++;
-      setTimeout(nextRound, 1500);
-    } else if(hintLevel < 2){
-      hintLevel++;
-      showHint();
-    } else {
-      feedback.textContent = `Думай дальше. Было: сезон ${currentEpisode.season}, серия ${currentEpisode.episode}`;
-      roundsPlayed++;
-      setTimeout(nextRound, 1800);
-    }
-  }
+        async function uploadZip() {
+            const input = document.getElementById('zipInput');
+            const log = document.getElementById('uploadLog');
+            if (!input.files.length) { alert('Выбери .zip файл'); return; }
+            log.textContent = 'Распаковываю архив…';
 
-  async function endGame(){
-    const name = document.getElementById('playerName').value.trim() || 'Аноним';
-    await db.collection('scores').add({ name, score: totalScore, ts: Date.now() });
-    document.body.classList.remove('playing');
-    alert(`Игра окончена! Итоговый счёт: ${totalScore}`);
-  }
-    
-    /* ===== ЗАГРУЗКА АРХИВА СО СКРИНАМИ ===== */
-  function resizeToBase64(file){
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      const reader = new FileReader();
-      reader.onload = e => { img.src = e.target.result; };
-      reader.onerror = reject;
-      img.onload = () => {
-        const maxW = 720;
-        const scale = Math.min(1, maxW / img.width);
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width * scale;
-        canvas.height = img.height * scale;
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.65));
-      };
-      img.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  }
+            try {
+                const zip = await JSZip.loadAsync(input.files[0]);
+                const entries = Object.values(zip.files).filter(file => !file.dir && /\.(jpe?g|png|webp)$/i.test(file.name));
+                let batch = db.batch();
+                let inBatch = 0;
+                let done = 0;
+                let skipped = 0;
 
-  async function uploadZip(){
-    const fileInput = document.getElementById('zipInput');
-    const log = document.getElementById('uploadLog');
-    if(!fileInput.files.length){ alert('Выбери .zip файл'); return; }
-    log.textContent = 'Распаковываю архив...';
+                for (const entry of entries) {
+                    const match = entry.name.match(/S(\d{1,2}).?E(\d{1,3})_(\d)/i);
+                    if (!match) { skipped++; continue; }
+                    const season = Number(match[1]);
+                    const episode = Number(match[2]);
+                    const hint = Number(match[3]);
+                    const blob = await entry.async('blob');
+                    const file = new File([blob], entry.name);
+                    const img = await resizeToBase64(file);
+                    batch.set(db.collection('screenshots').doc(), { season, episode, hint, img, name: entry.name });
+                    inBatch++;
+                    done++;
+                    if (inBatch >= 8) {
+                        await batch.commit();
+                        batch = db.batch();
+                        inBatch = 0;
+                        log.textContent = `Загружено ${done} из ${entries.length}…`;
+                    }
+                }
+                if (inBatch) await batch.commit();
+                log.textContent = `Готово! Загружено ${done}, пропущено ${skipped}.`;
+                await loadShots();
+            } catch (error) {
+                console.error(error);
+                log.textContent = 'Ошибка загрузки архива. Проверь формат ZIP и правила Firestore.';
+            }
+        }
 
-    const zip = await JSZip.loadAsync(fileInput.files[0]);
-    const entries = Object.values(zip.files).filter(f => !f.dir && /\.(jpe?g|png|webp)$/i.test(f.name));
-
-    let batch = db.batch();
-    let inBatch = 0, done = 0, skipped = 0;
-
-    for(const entry of entries){
-      const match = entry.name.match(/S(\d{1,2}).?E(\d{1,3})_(\d)/i);
-      if(!match){ skipped++; continue; }
-
-      const season = parseInt(match[1]);
-      const episode = parseInt(match[2]);
-      const hint = parseInt(match[3]);
-
-      const blob = await entry.async('blob');
-      const file = new File([blob], entry.name);
-      const img = await resizeToBase64(file);
-
-      const ref = db.collection('screenshots').doc();
-      batch.set(ref, { season, episode, hint, img, name: entry.name });
-      inBatch++; done++;
-
-      if(inBatch >= 8){
-        await batch.commit();
-        batch = db.batch();
-        inBatch = 0;
-        log.textContent = `Загружено ${done} из ${entries.length}...`;
-      }
-    }
-    if(inBatch > 0) await batch.commit();
-
-    log.textContent = `Готово! Загружено ${done}, пропущено (не распознано имя) ${skipped}.`;
-    await loadShots();
-  }
-
-    /* ===== ТАБЛИЦА ЛИДЕРОВ ===== */
- async function loadLeaderboard(){
-  const list = document.getElementById('leaderList');
-  list.innerHTML = 'Загрузка...';
-  const snapshot = await db.collection('scores').orderBy('score','desc').limit(20).get();
-  if(snapshot.empty){ list.innerHTML = '<p style="text-align:center;opacity:.7;">Пока никто не играл</p>'; return; }
-  const medals = ['🥇','🥈','🥉'];
-  list.innerHTML = snapshot.docs.map((doc,i) => {
-    const v = doc.data();
-    return `<div class="leader-row">
-              <span class="leader-rank">${medals[i] || (i+1)+'.'}</span>
-              <span class="leader-name">${v.name}</span>
-              <span class="leader-score">${v.score}</span>
-            </div>`;
-  }).join('');
-}
-
-  function openLightbox(src){
-  if(!src) return;
-  document.getElementById('lightboxImg').src = src;
-  document.getElementById('lightbox').classList.remove('hidden');
-  }
-
-  function closeLightbox(){
-  document.getElementById('lightbox').classList.add('hidden');
-  }
-  
-  </script>
-  
-  </body>
+        function openLightbox(src) {
+            if (!src) return;
+            document.getElementById('lightboxImg').src = src;
+            document.getElementById('lightbox').classList.remove('hidden');
+        }
+        function closeLightbox() {
+            document.getElementById('lightbox').classList.add('hidden');
+        }
+    </script>
+</body>
 </html>

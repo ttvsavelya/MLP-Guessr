@@ -1,22 +1,13 @@
-const CHARACTERS = [
-    { name: "Apple Bloom", file: "apple_bloom.png" },
-    { name: "Applejack", file: "apple_jack.png" },
-    { name: "Autumn Blaze", file: "autumn_blaze.png" },
-    { name: "Buttercup", file: "buttercup.png" },
-    { name: "Discord", file: "discord.png" },
-    { name: "Spike", file: "spike.png" },
-    { name: "Starlight Glimmer", file: "starlight_glimmer.png" },
-    { name: "Sunset Shimmer", file: "sunset_shimmer.png" },
-    { name: "Twilight Sparkle", file: "twilight_sparkle.png" }
-];
-
 const IMAGE_FOLDER = "assets/characters/";
+const CATALOG_URL = "assets/characters/characters.json";
+const MAX_MISTAKES = 3;
 
 const DIFFICULTIES = {
-    easy:   { clues: 43, label: "Лёгкая" },
-    medium: { clues: 37, label: "Средняя" },
-    hard:   { clues: 31, label: "Сложная" },
-    expert: { clues: 26, label: "Эксперт" }
+    easy: { clues: 43, label: "Лёгкая", bonus: 0 },
+    medium: { clues: 37, label: "Средняя", bonus: 100 },
+    hard: { clues: 31, label: "Сложная", bonus: 200 },
+    expert: { clues: 26, label: "Эксперт", bonus: 300 },
+    linsunya: { clues: 20, label: "Линсуня", bonus: 500 }
 };
 
 const boardElement = document.getElementById("sudoku-board");
@@ -26,22 +17,22 @@ const timerElement = document.getElementById("timer");
 const progressElement = document.getElementById("progress");
 const mistakesElement = document.getElementById("mistakes");
 const difficultyElement = document.getElementById("difficulty");
-
-// Элементы окна окончания игры
 const gameOverModal = document.getElementById("game-over-modal");
 const finalTimeElement = document.getElementById("final-time");
 const finalMistakesElement = document.getElementById("final-mistakes");
 const restartAfterLossButton = document.getElementById("restart-after-loss");
 
+let allCharacters = [];
+let activeCharacters = [];
 let solution = [];
 let puzzle = [];
 let currentBoard = [];
-let selectedCharacter = null;
 let selectedCell = null;
 let mistakes = 0;
 let seconds = 0;
 let timerId = null;
 let gameFinished = false;
+let ratingSaved = false;
 
 function shuffle(array) {
     const result = [...array];
@@ -52,6 +43,28 @@ function shuffle(array) {
     }
 
     return result;
+}
+
+async function loadCharacterCatalog() {
+    const response = await fetch(CATALOG_URL, { cache: "no-store" });
+    if (!response.ok) throw new Error(`Не удалось загрузить каталог персонажей: ${response.status}`);
+
+    const catalog = await response.json();
+    if (!Array.isArray(catalog) || catalog.length < 9) {
+        throw new Error("В каталоге должно быть не менее девяти персонажей.");
+    }
+
+    allCharacters = catalog.filter(character =>
+        character && typeof character.name === "string" && typeof character.file === "string"
+    );
+
+    if (allCharacters.length < 9) {
+        throw new Error("В characters.json найдено меньше девяти корректных записей.");
+    }
+}
+
+function chooseActiveCharacters() {
+    activeCharacters = shuffle(allCharacters).slice(0, 9);
 }
 
 function isSafe(grid, row, col, value) {
@@ -75,7 +88,6 @@ function isSafe(grid, row, col, value) {
 function fillGrid(grid) {
     let emptyCell = null;
 
-    // Ищем следующую пустую клетку.
     for (let row = 0; row < 9 && !emptyCell; row++) {
         for (let col = 0; col < 9; col++) {
             if (grid[row][col] === 0) {
@@ -85,18 +97,14 @@ function fillGrid(grid) {
         }
     }
 
-    // Если пустых клеток нет, поле заполнено.
     if (!emptyCell) return true;
 
     const { row, col } = emptyCell;
 
-    // Перебираем персонажей в случайном порядке.
     for (const value of shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9])) {
         if (isSafe(grid, row, col, value)) {
             grid[row][col] = value;
-
             if (fillGrid(grid)) return true;
-
             grid[row][col] = 0;
         }
     }
@@ -108,29 +116,22 @@ function countSolutions(grid, limit = 2) {
     let bestCell = null;
     let bestCandidates = null;
 
-    // Выбираем пустую клетку с наименьшим числом возможных значений.
     for (let row = 0; row < 9; row++) {
         for (let col = 0; col < 9; col++) {
             if (grid[row][col] !== 0) continue;
 
             const candidates = [];
-
             for (let value = 1; value <= 9; value++) {
-                if (isSafe(grid, row, col, value)) {
-                    candidates.push(value);
-                }
+                if (isSafe(grid, row, col, value)) candidates.push(value);
             }
 
             if (candidates.length === 0) return 0;
-
             if (!bestCandidates || candidates.length < bestCandidates.length) {
                 bestCell = { row, col };
                 bestCandidates = candidates;
             }
-
             if (candidates.length === 1) break;
         }
-
         if (bestCandidates && bestCandidates.length === 1) break;
     }
 
@@ -143,7 +144,6 @@ function countSolutions(grid, limit = 2) {
         grid[row][col] = value;
         total += countSolutions(grid, limit - total);
         grid[row][col] = 0;
-
         if (total >= limit) return total;
     }
 
@@ -155,10 +155,7 @@ function generatePuzzle(clueCount) {
     fillGrid(solved);
 
     const generated = solved.map(row => [...row]);
-    const positions = shuffle(
-        Array.from({ length: 81 }, (_, index) => index)
-    );
-
+    const positions = shuffle(Array.from({ length: 81 }, (_, index) => index));
     let removed = 0;
     const targetRemovals = 81 - clueCount;
 
@@ -168,10 +165,8 @@ function generatePuzzle(clueCount) {
         const row = Math.floor(position / 9);
         const col = position % 9;
         const oldValue = generated[row][col];
-
         generated[row][col] = 0;
 
-        // Оставляем удаление только тогда, когда решение единственное.
         const testGrid = generated.map(line => [...line]);
         if (countSolutions(testGrid) === 1) {
             removed++;
@@ -180,10 +175,65 @@ function generatePuzzle(clueCount) {
         }
     }
 
-    return {
-        solution: solved,
-        puzzle: generated
-    };
+    return { solution: solved, puzzle: generated };
+}
+
+// Линсуня строится на проверенной уникальной 17-клеточной задаче.
+// Добавляем ещё 3 подсказки и случайно меняем цифры, строки и столбцы:
+// итог всегда содержит ровно 20 стартовых персонажей и одно решение.
+function generateLinsunyaPuzzle() {
+    const basePuzzle = [
+        [0,0,0,0,0,0,0,1,0],
+        [4,0,0,0,0,0,0,0,0],
+        [0,2,0,0,0,0,0,0,0],
+        [0,0,0,0,5,0,4,0,7],
+        [0,0,8,0,0,0,3,0,0],
+        [0,0,1,0,9,0,0,0,0],
+        [3,0,0,4,0,0,2,0,0],
+        [0,5,0,1,0,0,0,0,0],
+        [0,0,0,8,0,6,0,0,0]
+    ];
+    const baseSolution = [
+        [6,9,3,7,8,4,5,1,2],
+        [4,8,7,5,1,2,9,3,6],
+        [1,2,5,9,6,3,8,7,4],
+        [9,3,2,6,5,1,4,8,7],
+        [5,6,8,2,4,7,3,9,1],
+        [7,4,1,3,9,8,6,2,5],
+        [3,1,9,4,7,5,2,6,8],
+        [8,5,6,1,2,9,7,4,3],
+        [2,7,4,8,3,6,1,5,9]
+    ];
+
+    const digitMap = [0, ...shuffle([1,2,3,4,5,6,7,8,9])];
+    const rowOrder = shuffle([0,1,2]).flatMap(band =>
+        shuffle([0,1,2]).map(offset => band * 3 + offset)
+    );
+    const colOrder = shuffle([0,1,2]).flatMap(stack =>
+        shuffle([0,1,2]).map(offset => stack * 3 + offset)
+    );
+    const transpose = Math.random() < 0.5;
+
+    function transform(grid) {
+        return rowOrder.map(row => colOrder.map(col => {
+            const value = transpose ? grid[col][row] : grid[row][col];
+            return value === 0 ? 0 : digitMap[value];
+        }));
+    }
+
+    const solutionGrid = transform(baseSolution);
+    const puzzleGrid = transform(basePuzzle);
+    const emptyPositions = shuffle(
+        puzzleGrid.flatMap((row, rowIndex) => row
+            .map((value, colIndex) => value === 0 ? { row: rowIndex, col: colIndex } : null)
+            .filter(Boolean))
+    );
+
+    for (const position of emptyPositions.slice(0, 3)) {
+        puzzleGrid[position.row][position.col] = solutionGrid[position.row][position.col];
+    }
+
+    return { solution: solutionGrid, puzzle: puzzleGrid };
 }
 
 function createBoard() {
@@ -197,7 +247,6 @@ function createBoard() {
             cell.dataset.row = row;
             cell.dataset.col = col;
             cell.setAttribute("aria-label", `Строка ${row + 1}, столбец ${col + 1}`);
-
             cell.addEventListener("click", () => handleCellClick(row, col));
             boardElement.appendChild(cell);
         }
@@ -207,13 +256,13 @@ function createBoard() {
 function createCharacterPicker() {
     pickerElement.innerHTML = "";
 
-    CHARACTERS.forEach((character, index) => {
+    activeCharacters.forEach((character, index) => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "character-option";
         button.title = character.name;
         button.setAttribute("aria-label", character.name);
-        button.dataset.value = index + 1;
+        button.dataset.value = String(index + 1);
 
         const image = document.createElement("img");
         image.src = IMAGE_FOLDER + character.file;
@@ -224,63 +273,46 @@ function createCharacterPicker() {
         remaining.textContent = "9";
 
         button.append(image, remaining);
-
-        button.addEventListener("click", () => {
-           if (gameFinished) return;
-
-           selectedCharacter = index + 1;
-
-           placeCharacter(index + 1);
-        });
-
+        button.addEventListener("click", () => placeCharacter(index + 1));
         pickerElement.appendChild(button);
     });
+}
+
+function countCharacterOnBoard(value) {
+    return currentBoard.flat().filter(cellValue => cellValue === value).length;
 }
 
 function renderPicker() {
     [...pickerElement.children].forEach((button, index) => {
         const value = index + 1;
-        button.classList.toggle("active", selectedCharacter === value);
+        const remaining = Math.max(0, 9 - countCharacterOnBoard(value));
 
-        // Считаем только правильно установленных персонажей
-        let placedCorrectly = 0;
-
-        for (let row = 0; row < 9; row++) {
-            for (let col = 0; col < 9; col++) {
-                if (
-                    currentBoard[row][col] === value &&
-                    solution[row][col] === value
-                ) {
-                    placedCorrectly++;
-                } 
-            }
-        }
-
-        const remaining = Math.max(0, 9 - placedCorrectly);
-
-        button.querySelector(".remaining").textContent = remaining;
+        button.classList.remove("active");
+        button.disabled = gameFinished || remaining === 0;
+        button.classList.toggle("depleted", remaining === 0);
+        button.querySelector(".remaining").textContent = String(remaining);
     });
 }
 
 function renderBoard() {
-    const cells = [...boardElement.children];
-
-    cells.forEach((cell, index) => {
+    [...boardElement.children].forEach((cell, index) => {
         const row = Math.floor(index / 9);
         const col = index % 9;
         const value = currentBoard[row][col];
+        const isSelected = selectedCell?.row === row && selectedCell?.col === col;
 
         cell.innerHTML = "";
         cell.classList.toggle("given", puzzle[row][col] !== 0);
-        cell.classList.toggle("selected", selectedCell?.row === row && selectedCell?.col === col);
+        cell.classList.toggle("selected", isSelected);
 
-        const isRelated = selectedCell &&
-            (selectedCell.row === row ||
-             selectedCell.col === col ||
-             (Math.floor(selectedCell.row / 3) === Math.floor(row / 3) &&
-              Math.floor(selectedCell.col / 3) === Math.floor(col / 3)));
+        const isRelated = selectedCell && (
+            selectedCell.row === row ||
+            selectedCell.col === col ||
+            (Math.floor(selectedCell.row / 3) === Math.floor(row / 3) &&
+             Math.floor(selectedCell.col / 3) === Math.floor(col / 3))
+        );
 
-        cell.classList.toggle("related", Boolean(isRelated) && !(selectedCell?.row === row && selectedCell?.col === col));
+        cell.classList.toggle("related", Boolean(isRelated) && !isSelected);
         cell.classList.remove("same-character", "conflict");
 
         if (selectedCell && value !== 0 && value === currentBoard[selectedCell.row][selectedCell.col]) {
@@ -289,8 +321,8 @@ function renderBoard() {
 
         if (value !== 0) {
             const image = document.createElement("img");
-            image.src = IMAGE_FOLDER + CHARACTERS[value - 1].file;
-            image.alt = CHARACTERS[value - 1].name;
+            image.src = IMAGE_FOLDER + activeCharacters[value - 1].file;
+            image.alt = activeCharacters[value - 1].name;
             cell.appendChild(image);
         }
     });
@@ -302,29 +334,23 @@ function renderBoard() {
 function updateProgress() {
     const filled = currentBoard.flat().filter(value => value !== 0).length;
     progressElement.textContent = `${filled} / 81`;
-    mistakesElement.textContent = mistakes;
+    mistakesElement.textContent = `${mistakes} / ${MAX_MISTAKES}`;
 }
 
 function handleCellClick(row, col) {
     if (gameFinished) return;
 
-    // Запоминаем выбранную клетку
     selectedCell = { row, col };
-
     renderBoard();
 
-    if (puzzle[row][col] !== 0) {
-        messageElement.textContent = "Это начальная клетка — её нельзя изменить.";
-    } else {
-        messageElement.textContent = "Клетка выбрана. Теперь выбери персонажа.";
-    }
+    messageElement.textContent = puzzle[row][col] !== 0
+        ? "Это начальная клетка — её нельзя изменить."
+        : "Клетка выбрана. Теперь нажми на персонажа.";
 }
 
 function placeCharacter(value) {
-    // Если игра закончена, ничего не делаем
     if (gameFinished) return;
 
-    // Проверяем, выбрана ли клетка
     if (!selectedCell) {
         messageElement.textContent = "Сначала выбери клетку!";
         return;
@@ -332,49 +358,37 @@ function placeCharacter(value) {
 
     const { row, col } = selectedCell;
 
-    // Начальные клетки нельзя менять
     if (puzzle[row][col] !== 0) {
         messageElement.textContent = "Выбери пустую клетку!";
         return;
     }
 
-    // Не засчитываем повторное нажатие
-    // на уже установленного персонажа
-    if (currentBoard[row][col] === value) {
+    if (currentBoard[row][col] === value) return;
+
+    // Не разрешаем использовать больше девяти копий одного персонажа.
+    if (countCharacterOnBoard(value) >= 9) {
+        messageElement.textContent = `Персонаж ${activeCharacters[value - 1].name} уже использован 9 раз.`;
+        renderPicker();
         return;
     }
 
-    // Устанавливаем персонажа
     currentBoard[row][col] = value;
 
-    // Проверяем правильность
     if (value !== solution[row][col]) {
         mistakes++;
-
-        mistakesElement.textContent = mistakes;
-
-        messageElement.textContent =
-            "Не совсем правильно! Попробуй другого персонажа.";
-
+        messageElement.textContent = "Не совсем правильно! Попробуй другого персонажа.";
         renderBoard();
 
-        // Если допущено три ошибки — заканчиваем игру
-        if (mistakes >= 3) {
+        if (mistakes >= MAX_MISTAKES) {
             gameOver();
             return;
         }
-
     } else {
-        messageElement.textContent =
-            `Верно! Это ${CHARACTERS[value - 1].name}.`;
-
+        messageElement.textContent = `Верно! Это ${activeCharacters[value - 1].name}.`;
         renderBoard();
     }
 
-    // Проверяем победу
-    if (isBoardComplete()) {
-        finishGame();
-    }
+    if (isBoardComplete()) finishGame();
 }
 
 function isBoardComplete() {
@@ -387,7 +401,6 @@ function eraseSelectedCell() {
     if (!selectedCell || gameFinished) return;
 
     const { row, col } = selectedCell;
-
     if (puzzle[row][col] !== 0) {
         messageElement.textContent = "Начальные клетки нельзя стирать.";
         return;
@@ -430,86 +443,116 @@ function startTimer() {
     clearInterval(timerId);
     seconds = 0;
     timerElement.textContent = "00:00";
-
     timerId = setInterval(() => {
         seconds++;
         timerElement.textContent = formatTime(seconds);
     }, 1000);
 }
 
-function finishGame() {
-    gameFinished = true;
-    clearInterval(timerId);
-    messageElement.textContent = `Победа! Судоку решено за ${formatTime(seconds)}. Ошибок: ${mistakes}.`;
-    selectedCharacter = null;
-    renderPicker();
+function calculateSudokuPoints() {
+    let timePoints = 300;
+    if (seconds <= 10 * 60) timePoints = 1000;
+    else if (seconds <= 15 * 60) timePoints = 750;
+    else if (seconds <= 20 * 60) timePoints = 500;
+
+    const difficulty = DIFFICULTIES[difficultyElement.value];
+    return timePoints + difficulty.bonus;
 }
 
-// Завершение игры после трёх ошибок
-function gameOver() {
-    // Блокируем дальнейшие действия
+async function saveSudokuResult(won, points = 0) {
+    if (ratingSaved) return;
+    ratingSaved = true;
+
+    try {
+        await window.saveGameResult("sudoku", points, {
+            won,
+            timeSeconds: seconds,
+            mistakes,
+            difficulty: difficultyElement.value,
+            characters: activeCharacters.map(character => character.name)
+        });
+        if (won) {
+            messageElement.textContent += ` В рейтинг добавлено ${points} очков.`;
+        }
+    } catch (error) {
+        console.error("Не удалось сохранить результат Sudoku:", error);
+        messageElement.textContent += " Не удалось сохранить рейтинг в Firebase.";
+    }
+}
+
+function finishGame() {
+    if (gameFinished) return;
+
     gameFinished = true;
-
-    // Останавливаем таймер
     clearInterval(timerId);
-
-    // Обновляем информацию в окне
-    finalTimeElement.textContent = formatTime(seconds);
-
-    finalMistakesElement.textContent = `${mistakes} / 3`;
-
-    // Сбрасываем выбранного персонажа
-    selectedCharacter = null;
-
-    // Обновляем панель персонажей
+    selectedCell = null;
     renderPicker();
 
-    // Показываем всплывающее окно
+    const points = calculateSudokuPoints();
+    messageElement.textContent = `Победа! Судоку решено за ${formatTime(seconds)}. Ошибок: ${mistakes}. Счёт: +${points}.`;
+    saveSudokuResult(true, points);
+}
+
+function gameOver() {
+    if (gameFinished) return;
+
+    gameFinished = true;
+    clearInterval(timerId);
+    finalTimeElement.textContent = formatTime(seconds);
+    finalMistakesElement.textContent = `${mistakes} / ${MAX_MISTAKES}`;
+    renderPicker();
     gameOverModal.hidden = false;
+    saveSudokuResult(false, 0);
 }
 
 function newGame() {
-        // Закрываем окно окончания предыдущей игры
-    gameOverModal.hidden = true;
-    const difficulty = difficultyElement.value;
-    const settings = DIFFICULTIES[difficulty];
+    if (allCharacters.length < 9) return;
 
-    messageElement.textContent = "Создаём новую головоломку…";
+    gameOverModal.hidden = true;
     gameFinished = true;
     clearInterval(timerId);
 
-    // Генерация выполняется в браузере. Для первой версии это достаточно.
-    const generated = generatePuzzle(settings.clues);
+    const settings = DIFFICULTIES[difficultyElement.value];
+    chooseActiveCharacters();
+    messageElement.textContent = "Создаём новую головоломку…";
 
+    const generated = difficultyElement.value === "linsunya"
+        ? generateLinsunyaPuzzle()
+        : generatePuzzle(settings.clues);
     solution = generated.solution;
     puzzle = generated.puzzle.map(row => [...row]);
     currentBoard = generated.puzzle.map(row => [...row]);
 
-    selectedCharacter = null;
-mistakes = 0;
-gameFinished = false;
+    mistakes = 0;
+    selectedCell = null;
+    ratingSaved = false;
+    gameFinished = false;
 
-// Собираем все пустые клетки
-const emptyCells = [];
-
-for (let row = 0; row < 9; row++) {
-    for (let col = 0; col < 9; col++) {
-        if (puzzle[row][col] === 0) {
-            emptyCells.push({ row, col });
+    const emptyCells = [];
+    for (let row = 0; row < 9; row++) {
+        for (let col = 0; col < 9; col++) {
+            if (puzzle[row][col] === 0) emptyCells.push({ row, col });
         }
     }
+
+    selectedCell = emptyCells[Math.floor(Math.random() * emptyCells.length)] || null;
+
+    createBoard();
+    createCharacterPicker();
+    renderBoard();
+    startTimer();
+    messageElement.textContent = `Новая игра: ${settings.label.toLowerCase()} уровень. Удачи!`;
 }
 
-// Случайно выбираем одну пустую клетку
-selectedCell = emptyCells[
-    Math.floor(Math.random() * emptyCells.length)
-];
-
-createBoard();
-renderBoard();
-startTimer();
-
-    messageElement.textContent = `Новая игра: ${settings.label.toLowerCase()} уровень. Удачи!`;
+async function initializeSudoku() {
+    try {
+        await window.ensurePlayerName();
+        await loadCharacterCatalog();
+        newGame();
+    } catch (error) {
+        console.error(error);
+        messageElement.textContent = "Не удалось загрузить игру. Проверь каталог персонажей и подключение к Firebase.";
+    }
 }
 
 document.getElementById("new-game").addEventListener("click", newGame);
@@ -518,6 +561,4 @@ document.getElementById("erase").addEventListener("click", eraseSelectedCell);
 document.getElementById("check").addEventListener("click", checkGame);
 difficultyElement.addEventListener("change", newGame);
 
-createBoard();
-createCharacterPicker();
-newGame();
+initializeSudoku();

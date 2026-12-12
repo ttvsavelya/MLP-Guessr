@@ -1,0 +1,11 @@
+[
+    { "name": "Apple Bloom", "file": "apple_bloom.png" },
+    { "name": "Applejack", "file": "apple_jack.png" },
+    { "name": "Autumn Blaze", "file": "autumn_blaze.png" },
+    { "name": "Buttercup", "file": "buttercup.png" },
+    { "name": "Discord", "file": "discord.png" },
+    { "name": "Spike", "file": "spike.png" },
+    { "name": "Starlight Glimmer", "file": "starlight_glimmer.png" },
+    { "name": "Sunset Shimmer", "file": "sunset_shimmer.png" },
+    { "name": "Twilight Sparkle", "file": "twilight_sparkle.png" }
+]
