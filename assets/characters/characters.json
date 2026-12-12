@@ -7,5 +7,12 @@
     { "name": "Spike", "file": "spike.png" },
     { "name": "Starlight Glimmer", "file": "starlight_glimmer.png" },
     { "name": "Sunset Shimmer", "file": "sunset_shimmer.png" },
-    { "name": "Twilight Sparkle", "file": "twilight_sparkle.png" }
+    { "name": "Twilight Sparkle", "file": "twilight_sparkle.png" },
+    { "name": "Rarity", "file": "Rarity.png"},
+    { "name": "Rainbow Dash", "file": "Rainbow_Dash.png"},
+    { "name": "Princess Celestia", "file": "Princess_Celestia.png"},
+    { "name": "Pinkie Pie", "file": "Pinkie_Pie.png"},
+    { "name": "Fluttershy", "file": "Fluttershy.png"}
 ]
+    
+

@@ -42,10 +42,9 @@ select option { color:#241333; }
 .sudoku-cell.related { background:#6145863b; }
 .sudoku-cell.same-character { background:#482f6965; }
 .sudoku-cell.selected { background:#7d3fcf72; box-shadow:inset 0 0 0 3px #e94d9d; z-index:1; }
-.sudoku-cell.given.same-character:not(.selected) { background:#35224e4e; }
-.sudoku-cell.given { background:#e8ddf5; }
+.sudoku-cell.given.same-character:not(.selected) { background:#35224e65; }
 .sudoku-cell.given.related { background:#6145863b; }
-.sudoku-cell.given.selected.same-character { background:#7d3fcf72; }
+.sudoku-cell.given.selected.same-character { background:#bd95f28f; }
 .sudoku-cell.conflict { background:#ffc5c5; }
 .sudoku-cell img { display:block; width:100%; height:100%; object-fit:contain; pointer-events:none; }
 .sudoku-cell:focus-visible { outline:3px solid #ff55ad; outline-offset:-3px; }
