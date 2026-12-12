@@ -27,6 +27,12 @@ const progressElement = document.getElementById("progress");
 const mistakesElement = document.getElementById("mistakes");
 const difficultyElement = document.getElementById("difficulty");
 
+// Элементы окна окончания игры
+const gameOverModal = document.getElementById("game-over-modal");
+const finalTimeElement = document.getElementById("final-time");
+const finalMistakesElement = document.getElementById("final-mistakes");
+const restartAfterLossButton = document.getElementById("restart-after-loss");
+
 let solution = [];
 let puzzle = [];
 let currentBoard = [];
@@ -236,9 +242,21 @@ function renderPicker() {
         const value = index + 1;
         button.classList.toggle("active", selectedCharacter === value);
 
-        const placed = currentBoard.flat().filter(cell => cell === value).length;
+        // Считаем только правильно установленных персонажей
+        let placedCorrectly = 0;
 
-        const remaining = Math.max(0, 9 - placed);
+        for (let row = 0; row < 9; row++) {
+            for (let col = 0; col < 9; col++) {
+                if (
+                    currentBoard[row][col] === value &&
+                    solution[row][col] === value
+                ) {
+                    placedCorrectly++;
+                } 
+            }
+        }
+
+        const remaining = Math.max(0, 9 - placedCorrectly);
 
         button.querySelector(".remaining").textContent = remaining;
     });
@@ -303,6 +321,9 @@ function handleCellClick(row, col) {
 }
 
 function placeCharacter(value) {
+    // Если игра закончена, ничего не делаем
+    if (gameFinished) return;
+
     // Проверяем, выбрана ли клетка
     if (!selectedCell) {
         messageElement.textContent = "Сначала выбери клетку!";
@@ -311,16 +332,20 @@ function placeCharacter(value) {
 
     const { row, col } = selectedCell;
 
-    // Проверяем, не является ли клетка начальной
+    // Начальные клетки нельзя менять
     if (puzzle[row][col] !== 0) {
         messageElement.textContent = "Выбери пустую клетку!";
         return;
     }
 
-    // Ставим персонажа
-    currentBoard[row][col] = value;
+    // Не засчитываем повторное нажатие
+    // на уже установленного персонажа
+    if (currentBoard[row][col] === value) {
+        return;
+    }
 
-    renderBoard();
+    // Устанавливаем персонажа
+    currentBoard[row][col] = value;
 
     // Проверяем правильность
     if (value !== solution[row][col]) {
@@ -330,12 +355,23 @@ function placeCharacter(value) {
 
         messageElement.textContent =
             "Не совсем правильно! Попробуй другого персонажа.";
+
+        renderBoard();
+
+        // Если допущено три ошибки — заканчиваем игру
+        if (mistakes >= 3) {
+            gameOver();
+            return;
+        }
+
     } else {
         messageElement.textContent =
             `Верно! Это ${CHARACTERS[value - 1].name}.`;
+
+        renderBoard();
     }
 
-    // Проверяем завершение игры
+    // Проверяем победу
     if (isBoardComplete()) {
         finishGame();
     }
@@ -409,7 +445,32 @@ function finishGame() {
     renderPicker();
 }
 
+// Завершение игры после трёх ошибок
+function gameOver() {
+    // Блокируем дальнейшие действия
+    gameFinished = true;
+
+    // Останавливаем таймер
+    clearInterval(timerId);
+
+    // Обновляем информацию в окне
+    finalTimeElement.textContent = formatTime(seconds);
+
+    finalMistakesElement.textContent = `${mistakes} / 3`;
+
+    // Сбрасываем выбранного персонажа
+    selectedCharacter = null;
+
+    // Обновляем панель персонажей
+    renderPicker();
+
+    // Показываем всплывающее окно
+    gameOverModal.hidden = false;
+}
+
 function newGame() {
+        // Закрываем окно окончания предыдущей игры
+    gameOverModal.hidden = true;
     const difficulty = difficultyElement.value;
     const settings = DIFFICULTIES[difficulty];
 
@@ -452,6 +513,7 @@ startTimer();
 }
 
 document.getElementById("new-game").addEventListener("click", newGame);
+restartAfterLossButton.addEventListener("click", newGame);
 document.getElementById("erase").addEventListener("click", eraseSelectedCell);
 document.getElementById("check").addEventListener("click", checkGame);
 difficultyElement.addEventListener("change", newGame);

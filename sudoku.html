@@ -79,6 +79,38 @@
             </aside>
         </section>
 
+              <!-- Окно окончания игры -->
+        <div id="game-over-modal" class="modal-overlay" hidden>
+            <div class="modal-card">
+                <div class="modal-icon">💔</div>
+
+                <p class="modal-eyebrow">FRIENDSHIP IS MAGIC</p>
+
+                <h2>Игра окончена!</h2>
+
+                <p class="modal-description">
+                    К сожалению, ты допустил три ошибки.
+                    Попробуй ещё раз!
+                </p>
+
+                <div class="modal-stats">
+                    <div class="modal-stat">
+                        <span>ВРЕМЯ</span>
+                        <strong id="final-time">00:00</strong>
+                    </div>
+
+                    <div class="modal-stat">
+                        <span>ОШИБКИ</span>
+                        <strong id="final-mistakes">3 / 3</strong>
+                    </div>
+                </div>
+
+                <button id="restart-after-loss" class="primary-button">
+                    Начать новую игру
+                </button>
+            </div>
+        </div>
+
         <footer>MY LITTLE PONY SUDOKU · MADE WITH MAGIC ✦</footer>
     </main>
 

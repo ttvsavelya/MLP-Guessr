@@ -53,6 +53,10 @@ h1{
   overflow-x: hidden;
 }
 
+.listChose{display:flex;gap:10px;max-width:440px;margin:0 auto 20px;}
+
+
+
 /* для Chrome / Edge / Safari */
 #viewPlay::-webkit-scrollbar,
 #viewBoard::-webkit-scrollbar,
@@ -254,6 +258,10 @@ body.playing #playerName,
 
     <div id="viewBoard" class="hidden">
       <h2>🏆 Таблица шарящих</h2>
+      <div class="listChose">
+        <button id="leaderGuessr" onclick="switchTab('boardGuessr')">Guessr</button>
+        <button id="leaderSudoku" onclick="switchTab('boardSudoku')">Sudoku</button>
+      </div>
       <div id="leaderList"></div>
     </div>
   </div>
