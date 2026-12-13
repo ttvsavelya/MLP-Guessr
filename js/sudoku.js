@@ -24,6 +24,7 @@ const restartAfterLossButton = document.getElementById("restart-after-loss");
 
 let allCharacters = [];
 let activeCharacters = [];
+let cellImages = [];
 let solution = [];
 let puzzle = [];
 let currentBoard = [];
@@ -239,16 +240,34 @@ function generateLinsunyaPuzzle() {
 
 function createBoard() {
     boardElement.innerHTML = "";
+    cellImages = [];
 
     for (let row = 0; row < 9; row++) {
         for (let col = 0; col < 9; col++) {
             const cell = document.createElement("button");
+
             cell.type = "button";
             cell.className = "sudoku-cell";
             cell.dataset.row = row;
             cell.dataset.col = col;
-            cell.setAttribute("aria-label", `Строка ${row + 1}, столбец ${col + 1}`);
-            cell.addEventListener("click", () => handleCellClick(row, col));
+
+            cell.setAttribute(
+                "aria-label",
+                `Строка ${row + 1}, столбец ${col + 1}`
+            );
+
+            // Создаём изображение один раз.
+            const image = document.createElement("img");
+            image.alt = "";
+            image.hidden = true;
+
+            cell.appendChild(image);
+            cellImages.push(image);
+
+            cell.addEventListener("click", () => {
+                handleCellClick(row, col);
+            });
+
             boardElement.appendChild(cell);
         }
     }
@@ -296,37 +315,65 @@ function renderPicker() {
 }
 
 function renderBoard() {
-    [...boardElement.children].forEach((cell, index) => {
+    const cells = boardElement.children;
+
+    for (let index = 0; index < 81; index++) {
         const row = Math.floor(index / 9);
         const col = index % 9;
-        const value = currentBoard[row][col];
-        const isSelected = selectedCell?.row === row && selectedCell?.col === col;
 
-        cell.innerHTML = "";
-        cell.classList.toggle("given", puzzle[row][col] !== 0);
-        cell.classList.toggle("selected", isSelected);
+        const cell = cells[index];
+        const image = cellImages[index];
+
+        const value = currentBoard[row][col];
+
+        const isSelected =
+            selectedCell?.row === row &&
+            selectedCell?.col === col;
 
         const isRelated = selectedCell && (
             selectedCell.row === row ||
             selectedCell.col === col ||
-            (Math.floor(selectedCell.row / 3) === Math.floor(row / 3) &&
-             Math.floor(selectedCell.col / 3) === Math.floor(col / 3))
+            (
+                Math.floor(selectedCell.row / 3) === Math.floor(row / 3) &&
+                Math.floor(selectedCell.col / 3) === Math.floor(col / 3)
+            )
         );
 
-        cell.classList.toggle("related", Boolean(isRelated) && !isSelected);
+        // Обновляем оформление клетки.
+        cell.classList.toggle("given", puzzle[row][col] !== 0);
+        cell.classList.toggle("selected", isSelected);
+        cell.classList.toggle(
+            "related",
+            Boolean(isRelated) && !isSelected
+        );
+
         cell.classList.remove("same-character", "conflict");
 
-        if (selectedCell && value !== 0 && value === currentBoard[selectedCell.row][selectedCell.col]) {
+        // Подсветка одинаковых персонажей.
+        if (
+            selectedCell &&
+            value !== 0 &&
+            value === currentBoard[selectedCell.row][selectedCell.col]
+        ) {
             cell.classList.add("same-character");
         }
 
-        if (value !== 0) {
-            const image = document.createElement("img");
-            image.src = IMAGE_FOLDER + activeCharacters[value - 1].file;
-            image.alt = activeCharacters[value - 1].name;
-            cell.appendChild(image);
+        // Обновляем изображение только при необходимости.
+        if (value === 0) {
+            image.style.display = "none";
+        } else {
+            const character = activeCharacters[value - 1];
+
+            if (image.dataset.characterFile !== character.file) {
+                image.src = IMAGE_FOLDER + character.file;
+                image.alt = character.name;
+                image.dataset.characterFile = character.file;
+            }
+
+            image.style.display = "block";
         }
-    });
+         
+    }
 
     updateProgress();
     renderPicker();
