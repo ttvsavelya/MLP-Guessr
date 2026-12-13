@@ -33,6 +33,7 @@ let seconds = 0;
 let timerId = null;
 let gameFinished = false;
 let ratingSaved = false;
+let lockedCells = [];
 
 function shuffle(array) {
     const result = [...array];
@@ -363,6 +364,11 @@ function placeCharacter(value) {
         return;
     }
 
+    if (lockedCells[row][col]) {
+        messageElement.textContent = "Эта клетка уже заблокирована!";
+        return;
+    }
+
     if (currentBoard[row][col] === value) return;
 
     // Не разрешаем использовать больше девяти копий одного персонажа.
@@ -386,6 +392,7 @@ function placeCharacter(value) {
     } else {
         messageElement.textContent = `Верно! Это ${activeCharacters[value - 1].name}.`;
         renderBoard();
+        lockedCells[row][col] = true;
     }
 
     if (isBoardComplete()) finishGame();
@@ -403,6 +410,11 @@ function eraseSelectedCell() {
     const { row, col } = selectedCell;
     if (puzzle[row][col] !== 0) {
         messageElement.textContent = "Начальные клетки нельзя стирать.";
+        return;
+    }
+
+    if (lockedCells[row][col]) {
+        messageElement.textContent = "Эту клетку нельзя очистить!";
         return;
     }
 
@@ -522,6 +534,10 @@ function newGame() {
     solution = generated.solution;
     puzzle = generated.puzzle.map(row => [...row]);
     currentBoard = generated.puzzle.map(row => [...row]);
+
+    lockedCells = puzzle.map(row =>
+        row.map(value => value !== 0)
+    );
 
     mistakes = 0;
     selectedCell = null;
