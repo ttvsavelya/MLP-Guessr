@@ -36,6 +36,58 @@ let gameFinished = false;
 let ratingSaved = false;
 let lockedCells = [];
 
+
+// Отдельный поток для генерации судоку.
+const sudokuWorker = new Worker("js/sudoku-worker.js");
+
+let generationRequestId = 0;
+let activeGenerationResolve = null;
+
+// Получаем результат от Worker.
+sudokuWorker.addEventListener("message", event => {
+    const { id, result, error } = event.data;
+
+    // Игнорируем устаревшие запросы.
+    if (id !== generationRequestId) return;
+
+    const resolve = activeGenerationResolve;
+    activeGenerationResolve = null;
+
+    if (error) {
+        console.error("Ошибка генерации судоку:", error);
+        resolve?.(null);
+        return;
+    }
+
+    resolve?.(result);
+});
+
+// Обрабатываем ошибки самого Worker.
+sudokuWorker.addEventListener("error", event => {
+    console.error("Ошибка Web Worker:", event.message);
+
+    activeGenerationResolve?.(null);
+    activeGenerationResolve = null;
+});
+
+// Отправляем задачу в отдельный поток.
+function generatePuzzleInWorker(clueCount) {
+    // Если уже шла генерация, отменяем ожидание старого запроса.
+    activeGenerationResolve?.(null);
+
+    const id = ++generationRequestId;
+
+    return new Promise(resolve => {
+        activeGenerationResolve = resolve;
+
+        sudokuWorker.postMessage({
+            id,
+            clueCount
+        });
+    });
+}
+
+
 function shuffle(array) {
     const result = [...array];
 
@@ -67,51 +119,6 @@ async function loadCharacterCatalog() {
 
 function chooseActiveCharacters() {
     activeCharacters = shuffle(allCharacters).slice(0, 9);
-}
-
-function isSafe(grid, row, col, value) {
-    for (let i = 0; i < 9; i++) {
-        if (grid[row][i] === value) return false;
-        if (grid[i][col] === value) return false;
-    }
-
-    const boxRow = Math.floor(row / 3) * 3;
-    const boxCol = Math.floor(col / 3) * 3;
-
-    for (let r = boxRow; r < boxRow + 3; r++) {
-        for (let c = boxCol; c < boxCol + 3; c++) {
-            if (grid[r][c] === value) return false;
-        }
-    }
-
-    return true;
-}
-
-function fillGrid(grid) {
-    let emptyCell = null;
-
-    for (let row = 0; row < 9 && !emptyCell; row++) {
-        for (let col = 0; col < 9; col++) {
-            if (grid[row][col] === 0) {
-                emptyCell = { row, col };
-                break;
-            }
-        }
-    }
-
-    if (!emptyCell) return true;
-
-    const { row, col } = emptyCell;
-
-    for (const value of shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9])) {
-        if (isSafe(grid, row, col, value)) {
-            grid[row][col] = value;
-            if (fillGrid(grid)) return true;
-            grid[row][col] = 0;
-        }
-    }
-
-    return false;
 }
 
 function countSolutions(grid, limit = 2) {
@@ -150,34 +157,6 @@ function countSolutions(grid, limit = 2) {
     }
 
     return total;
-}
-
-function generatePuzzle(clueCount) {
-    const solved = Array.from({ length: 9 }, () => Array(9).fill(0));
-    fillGrid(solved);
-
-    const generated = solved.map(row => [...row]);
-    const positions = shuffle(Array.from({ length: 81 }, (_, index) => index));
-    let removed = 0;
-    const targetRemovals = 81 - clueCount;
-
-    for (const position of positions) {
-        if (removed >= targetRemovals) break;
-
-        const row = Math.floor(position / 9);
-        const col = position % 9;
-        const oldValue = generated[row][col];
-        generated[row][col] = 0;
-
-        const testGrid = generated.map(line => [...line]);
-        if (countSolutions(testGrid) === 1) {
-            removed++;
-        } else {
-            generated[row][col] = oldValue;
-        }
-    }
-
-    return { solution: solved, puzzle: generated };
 }
 
 // Линсуня строится на проверенной уникальной 17-клеточной задаче.
@@ -564,7 +543,7 @@ function gameOver() {
     saveSudokuResult(false, 0);
 }
 
-function newGame() {
+async function newGame() {
     if (allCharacters.length < 9) return;
 
     gameOverModal.hidden = true;
@@ -576,8 +555,15 @@ function newGame() {
     messageElement.textContent = "Создаём новую головоломку…";
 
     const generated = difficultyElement.value === "linsunya"
-        ? generateLinsunyaPuzzle()
-        : generatePuzzle(settings.clues);
+    ? generateLinsunyaPuzzle()
+    : await generatePuzzleInWorker(settings.clues);
+
+    if (!generated) {
+        messageElement.textContent =
+            "Не удалось создать головоломку. Попробуй начать новую игру.";
+
+        return;
+    }
     solution = generated.solution;
     puzzle = generated.puzzle.map(row => [...row]);
     currentBoard = generated.puzzle.map(row => [...row]);
