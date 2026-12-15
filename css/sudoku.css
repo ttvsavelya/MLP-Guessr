@@ -101,3 +101,19 @@ footer { padding:22px 0 8px; text-align:center; color:rgba(255,255,255,.6); font
     .game-actions { gap:7px; } .game-actions button { padding:9px 7px; font-size:.84rem; }
     .side-panel { grid-template-columns:1fr; }
 }
+/* Меню паузы */
+#pause-modal .modal-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+#pause-modal .modal-description {
+    margin-bottom: 10px;
+}
+
+#pause-modal button {
+    width: 100%;
+    padding: 13px;
+    font-size: 1rem;
+}

@@ -56,6 +56,7 @@
                         </select>
                     </div>
                     <button id="new-game" class="secondary-button" type="button">Новая игра</button>
+                    <button id="pause-game" class="secondary-button" type="button">⏸ Пауза</button>
                 </div>
 
                 <div class="status-row">
@@ -112,6 +113,29 @@
                 <button id="restart-after-loss" class="primary-button" type="button">Начать новую игру</button>
             </div>
         </div>
+
+        <!-- Меню паузы -->
+    <div id="pause-modal" class="modal-overlay" hidden>
+        <div class="modal-card">
+            <div class="modal-icon">⏸️</div>
+
+            <p class="modal-eyebrow">FRIENDSHIP IS MAGIC</p>
+
+            <h2>Игра на паузе</h2>
+
+            <p class="modal-description">
+                Прогресс сохранен. Жду твоего возвращения, чтобы продолжить игру!
+            </p>
+
+            <button id="resume-game" class="primary-button" type="button">
+                Продолжить
+            </button>
+
+            <button id="quit-game" class="secondary-button" type="button">
+                Выйти в меню
+            </button>
+        </div>
+    </div>
 
         <footer>MY LITTLE PONY SUDOKU · MADE WITH MAGIC ✦</footer>
     </main>

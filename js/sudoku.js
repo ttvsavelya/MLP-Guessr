@@ -21,6 +21,8 @@ const gameOverModal = document.getElementById("game-over-modal");
 const finalTimeElement = document.getElementById("final-time");
 const finalMistakesElement = document.getElementById("final-mistakes");
 const restartAfterLossButton = document.getElementById("restart-after-loss");
+const SAVE_KEY = "mlp_sudoku_active_game";
+const pauseModal = document.getElementById("pause-modal");
 
 let allCharacters = [];
 let activeCharacters = [];
@@ -35,7 +37,119 @@ let timerId = null;
 let gameFinished = false;
 let ratingSaved = false;
 let lockedCells = [];
+let isPaused = false;
+let isRestoringGame = false;
+let autoSaveId = null;
 
+// Сохраняем текущее состояние игры на устройстве.
+function saveActiveGame() {
+    if (gameFinished || !currentBoard.length) return;
+
+    const savedGame = {
+        version: 1,
+
+        currentBoard: currentBoard.map(row => [...row]),
+        puzzle: puzzle.map(row => [...row]),
+        solution: solution.map(row => [...row]),
+
+        lockedCells: lockedCells.map(row => [...row]),
+
+        activeCharacters: activeCharacters.map(character => ({
+            name: character.name,
+            file: character.file
+        })),
+
+        difficulty: difficultyElement.value,
+        mistakes,
+        seconds,
+
+        selectedCell: selectedCell
+            ? { ...selectedCell }
+            : null,
+
+        savedAt: Date.now()
+    };
+
+    try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(savedGame));
+    } catch (error) {
+        console.error("Не удалось сохранить игру:", error);
+    }
+}
+
+// Удаляем сохранённую игру.
+function deleteSavedGame() {
+    localStorage.removeItem(SAVE_KEY);
+}
+
+// Загружаем сохранённую игру.
+function loadSavedGame() {
+    try {
+        const rawData = localStorage.getItem(SAVE_KEY);
+
+        if (!rawData) return false;
+
+        const savedGame = JSON.parse(rawData);
+
+        if (
+            savedGame.version !== 1 ||
+            !Array.isArray(savedGame.currentBoard) ||
+            savedGame.currentBoard.length !== 9 ||
+            !Array.isArray(savedGame.solution) ||
+            savedGame.solution.length !== 9 ||
+            !Array.isArray(savedGame.puzzle) ||
+            savedGame.puzzle.length !== 9 ||
+            !Array.isArray(savedGame.lockedCells) ||
+            savedGame.lockedCells.length !== 9 ||
+            !Array.isArray(savedGame.activeCharacters) ||
+            savedGame.activeCharacters.length !== 9
+        ) {
+            deleteSavedGame();
+            return false;
+        }
+
+        const validGrid = grid =>
+            grid.every(row =>
+                Array.isArray(row) &&
+                row.length === 9
+            );
+
+        if (
+            !validGrid(savedGame.currentBoard) ||
+            !validGrid(savedGame.solution) ||
+            !validGrid(savedGame.puzzle) ||
+            !validGrid(savedGame.lockedCells)
+        ) {
+            deleteSavedGame();
+            return false;
+        }
+
+        currentBoard = savedGame.currentBoard.map(row => [...row]);
+        puzzle = savedGame.puzzle.map(row => [...row]);
+        solution = savedGame.solution.map(row => [...row]);
+        lockedCells = savedGame.lockedCells.map(row => [...row]);
+
+        activeCharacters = savedGame.activeCharacters;
+
+        mistakes = Number(savedGame.mistakes) || 0;
+        seconds = Number(savedGame.seconds) || 0;
+
+        selectedCell = savedGame.selectedCell || null;
+
+        difficultyElement.value = savedGame.difficulty;
+
+        gameFinished = false;
+        ratingSaved = false;
+        isPaused = true;
+
+        return true;
+
+    } catch (error) {
+        console.error("Ошибка восстановления игры:", error);
+        deleteSavedGame();
+        return false;
+    }
+}
 
 // Отдельный поток для генерации судоку.
 const sudokuWorker = new Worker("js/sudoku-worker.js");
@@ -477,14 +591,59 @@ function formatTime(totalSeconds) {
     return `${minutes}:${secondsPart}`;
 }
 
+// Запускаем таймер, не сбрасывая накопленное время.
 function startTimer() {
     clearInterval(timerId);
-    seconds = 0;
-    timerElement.textContent = "00:00";
+
+    timerElement.textContent = formatTime(seconds);
+
     timerId = setInterval(() => {
         seconds++;
         timerElement.textContent = formatTime(seconds);
     }, 1000);
+}
+
+// Останавливаем таймер.
+function stopTimer() {
+    clearInterval(timerId);
+    timerId = null;
+}
+
+// Ставим игру на паузу.
+function pauseGame() {
+    if (gameFinished || isPaused) return;
+
+    saveActiveGame();
+
+    isPaused = true;
+    stopTimer();
+
+    pauseModal.hidden = false;
+}
+
+// Продолжаем игру.
+function resumeGame() {
+    if (gameFinished || !isPaused) return;
+
+    isPaused = false;
+    pauseModal.hidden = true;
+
+    startTimer();
+}
+
+// Выходим из текущей игры.
+function quitGame() {
+    stopTimer();
+
+    isPaused = false;
+    gameFinished = true;
+
+    deleteSavedGame();
+
+    pauseModal.hidden = true;
+
+    messageElement.textContent =
+        "Игра завершена. Можешь начать новую!";
 }
 
 function calculateSudokuPoints() {
@@ -502,13 +661,7 @@ async function saveSudokuResult(won, points = 0) {
     ratingSaved = true;
 
     try {
-        await window.saveGameResult("sudoku", points, {
-            won,
-            timeSeconds: seconds,
-            mistakes,
-            difficulty: difficultyElement.value,
-            characters: activeCharacters.map(character => character.name)
-        });
+        await window.saveGameResult("sudoku", points);
         if (won) {
             messageElement.textContent += ` В рейтинг добавлено ${points} очков.`;
         }
@@ -522,6 +675,8 @@ function finishGame() {
     if (gameFinished) return;
 
     gameFinished = true;
+    stopTimer();
+    deleteSavedGame();
     clearInterval(timerId);
     selectedCell = null;
     renderPicker();
@@ -535,6 +690,8 @@ function gameOver() {
     if (gameFinished) return;
 
     gameFinished = true;
+    stopTimer();
+    deleteSavedGame();
     clearInterval(timerId);
     finalTimeElement.textContent = formatTime(seconds);
     finalMistakesElement.textContent = `${mistakes} / ${MAX_MISTAKES}`;
@@ -593,18 +750,75 @@ async function newGame() {
     messageElement.textContent = `Новая игра: ${settings.label.toLowerCase()} уровень. Удачи!`;
 }
 
+// Пытаемся сохранить игру при уходе приложения в фон.
+document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+        if (!gameFinished && !isPaused) {
+            saveActiveGame();
+
+            isPaused = true;
+            stopTimer();
+        }
+    }
+});
+
+// Дополнительная попытка сохранения при закрытии страницы.
+window.addEventListener("pagehide", () => {
+    if (!gameFinished) {
+        saveActiveGame();
+    }
+});
+
+// Резервное сохранение раз в 30 секунд.
+function startAutoSave() {
+    clearInterval(autoSaveId);
+
+    autoSaveId = setInterval(() => {
+        if (!gameFinished && !isPaused) {
+            saveActiveGame();
+        }
+    }, 30000);
+}
+
 async function initializeSudoku() {
     try {
         await window.ensurePlayerName();
         await loadCharacterCatalog();
-        newGame();
+
+        const restored = loadSavedGame();
+
+        if (restored) {
+            createBoard();
+            createCharacterPicker();
+            renderBoard();
+
+            timerElement.textContent = formatTime(seconds);
+
+            pauseModal.hidden = false;
+
+            messageElement.textContent =
+                "Предыдущая игра восстановлена. Нажми «Продолжить».";
+
+            startAutoSave();
+
+            return;
+        }
+
+        await newGame();
+        startAutoSave();
+
     } catch (error) {
         console.error(error);
-        messageElement.textContent = "Не удалось загрузить игру. Проверь каталог персонажей и подключение к Firebase.";
+
+        messageElement.textContent =
+            "Не удалось загрузить игру. Проверь каталог персонажей и подключение к Firebase.";
     }
 }
 
 document.getElementById("new-game").addEventListener("click", newGame);
+document.getElementById("pause-game").addEventListener("click", pauseGame);
+document.getElementById("resume-game").addEventListener("click", resumeGame);
+document.getElementById("quit-game").addEventListener("click", quitGame);
 restartAfterLossButton.addEventListener("click", newGame);
 document.getElementById("erase").addEventListener("click", eraseSelectedCell);
 document.getElementById("check").addEventListener("click", checkGame);
