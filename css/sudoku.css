@@ -34,7 +34,24 @@ select option { color:#241333; }
 .stat { display:flex; flex-direction:column; line-height:1.1; }
 .stat span { color:rgba(255,255,255,.62); font-size:.68rem; font-weight:800; letter-spacing:1px; }
 .stat strong { margin-top:4px; font-size:1.2rem; font-variant-numeric:tabular-nums; }
-.sudoku-board { width:min(100%,590px); aspect-ratio:1; display:grid; grid-template-columns:repeat(9,1fr); grid-template-rows:repeat(9,1fr); margin:0 auto; border:3px solid #f4d8ff; border-radius:7px; overflow:hidden; background:rgba(255,255,255,.92); }
+.board-stage {
+    position: relative;
+    width: min(100%, 590px);
+    margin: 0 auto;
+}
+
+.sudoku-board {
+    width: 100%;
+    aspect-ratio: 1;
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    grid-template-rows: repeat(9, 1fr);
+    margin: 0;
+    border: 3px solid #f4d8ff;
+    border-radius: 7px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, .92);
+}
 .sudoku-cell { min-width:0; min-height:0; display:flex; align-items:center; justify-content:center; padding:2px; position:relative; border:1px solid rgba(105,70,135,.25); background:rgba(255,255,255,.92); transition:background .12s; }
 .sudoku-cell:nth-child(3n) { border-right:2px solid #9870bd; }
 .sudoku-cell:nth-child(9n) { border-right:0; }
@@ -101,19 +118,62 @@ footer { padding:22px 0 8px; text-align:center; color:rgba(255,255,255,.6); font
     .game-actions { gap:7px; } .game-actions button { padding:9px 7px; font-size:.84rem; }
     .side-panel { grid-template-columns:1fr; }
 }
-/* Меню паузы */
-#pause-modal .modal-card {
+/* Пауза поверх игрового поля */
+
+.board-pause-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+
     display: flex;
-    flex-direction: column;
-    gap: 12px;
+    align-items: center;
+    justify-content: center;
+
+    padding: 14px;
+    border-radius: 7px;
+
+    background: rgba(17, 8, 31, .72);
+    backdrop-filter: blur(4px);
 }
 
-#pause-modal .modal-description {
-    margin-bottom: 10px;
+.board-pause-overlay[hidden] {
+    display: none;
 }
 
-#pause-modal button {
+.board-pause-card {
+    width: min(100%, 340px);
+    padding: 20px;
+
+    border: 1px solid rgba(255, 255, 255, .25);
+    border-radius: 20px;
+
+    text-align: center;
+
+    background: linear-gradient(
+        145deg,
+        rgba(75, 42, 105, .98),
+        rgba(42, 22, 68, .98)
+    );
+
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .4);
+}
+
+.board-pause-card h2 {
+    margin: 5px 0;
+    font-size: 1.7rem;
+}
+
+.board-pause-card .modal-description {
+    margin-bottom: 12px;
+}
+
+.board-pause-card button {
     width: 100%;
-    padding: 13px;
-    font-size: 1rem;
+    margin-top: 10px;
+}
+
+/* Кнопки и окна подтверждения */
+
+.modal-overlay[hidden] {
+    display: none;
 }

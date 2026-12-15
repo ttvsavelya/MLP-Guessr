@@ -21,6 +21,7 @@
 
     <!-- Настройки iOS -->
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="MLP-Guessr">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
@@ -31,7 +32,7 @@
 <body>
     <main class="page">
         <header class="topbar">
-            <a class="back-button" href="index.html">← На главную</a>
+            <a id="back-to-menu" class = "back-button" href="index.html">← На главную</a>
             <div class="brand">MY LITTLE PONY <span>SUDOKU</span></div>
             <div class="topbar-spacer"></div>
         </header>
@@ -65,7 +66,33 @@
                     <div class="stat"><span>ОШИБКИ</span><strong id="mistakes">0 / 3</strong></div>
                 </div>
 
-                <div id="sudoku-board" class="sudoku-board" aria-label="Игровое поле судоку"></div>
+                <div class="board-stage">
+                    <div id="sudoku-board" class="sudoku-board" aria-label="Игровое поле судоку"></div>
+ 
+                    <div id="pause-overlay" class="board-pause-overlay" hidden>
+                        <div class="board-pause-card">
+                            <div class="modal-icon">⏸️</div>
+
+                            <p class="modal-eyebrow">FRIENDSHIP IS MAGIC</p>
+
+                            <h2>Игра на паузе</h2>
+
+                            <p class="modal-description">
+                                Твой прогресс сохранён. Можешь продолжить игру
+                                или вернуться в главное меню.
+                            </p>
+
+                            <button id="resume-game" class="primary-button" type="button">
+                                Продолжить
+                            </button>
+
+                            <button id="quit-game" class="secondary-button" type="button">
+                                Выйти в меню
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
                 <p id="message" class="message" aria-live="polite">Загружаем персонажей…</p>
 
                 <div class="character-area">
@@ -114,28 +141,29 @@
             </div>
         </div>
 
-        <!-- Меню паузы -->
-    <div id="pause-modal" class="modal-overlay" hidden>
-        <div class="modal-card">
-            <div class="modal-icon">⏸️</div>
+        <div id="confirm-new-game-modal" class="modal-overlay" hidden>
+            <div class="modal-card">
+                <div class="modal-icon">⚠️</div>
 
-            <p class="modal-eyebrow">FRIENDSHIP IS MAGIC</p>
+                <p class="modal-eyebrow">FRIENDSHIP IS MAGIC</p>
 
-            <h2>Игра на паузе</h2>
+                <h2>Начать новую игру?</h2>
 
-            <p class="modal-description">
-                Прогресс сохранен. Жду твоего возвращения, чтобы продолжить игру!
-            </p>
+                <p class="modal-description">
+                    У тебя есть незавершённая партия.
+                    Если начать новую игру, текущий прогресс будет потерян.
+                </p>
 
-            <button id="resume-game" class="primary-button" type="button">
-                Продолжить
-            </button>
+                <button id="confirm-new-game" class="primary-button" type="button">
+                    Да, начать новую
+                </button>
 
-            <button id="quit-game" class="secondary-button" type="button">
-                Выйти в меню
-            </button>
+                <button id="cancel-new-game" class="secondary-button" type="button">
+                    Продолжить текущую
+                </button>
+            </div>
         </div>
-    </div>
+
 
         <footer>MY LITTLE PONY SUDOKU · MADE WITH MAGIC ✦</footer>
     </main>

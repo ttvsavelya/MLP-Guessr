@@ -22,8 +22,12 @@ const finalTimeElement = document.getElementById("final-time");
 const finalMistakesElement = document.getElementById("final-mistakes");
 const restartAfterLossButton = document.getElementById("restart-after-loss");
 const SAVE_KEY = "mlp_sudoku_active_game";
-const pauseModal = document.getElementById("pause-modal");
+const pauseOverlay = document.getElementById("pause-overlay");
+const confirmNewGameModal = document.getElementById("confirm-new-game-modal");
 
+let activeDifficulty = difficultyElement.value;
+let pendingDifficulty = null;
+let isGenerating = false;
 let allCharacters = [];
 let activeCharacters = [];
 let cellImages = [];
@@ -137,6 +141,7 @@ function loadSavedGame() {
         selectedCell = savedGame.selectedCell || null;
 
         difficultyElement.value = savedGame.difficulty;
+        activeDifficulty = savedGame.difficulty;
 
         gameFinished = false;
         ratingSaved = false;
@@ -401,7 +406,7 @@ function renderPicker() {
         const remaining = Math.max(0, 9 - countCharacterOnBoard(value));
 
         button.classList.remove("active");
-        button.disabled = gameFinished || remaining === 0;
+        button.disabled = gameFinished || isPaused || remaining === 0;
         button.classList.toggle("depleted", remaining === 0);
         button.querySelector(".remaining").textContent = String(remaining);
     });
@@ -479,7 +484,7 @@ function updateProgress() {
 }
 
 function handleCellClick(row, col) {
-    if (gameFinished) return;
+    if (gameFinished || isPaused) return;
 
     selectedCell = { row, col };
     renderBoard();
@@ -490,7 +495,7 @@ function handleCellClick(row, col) {
 }
 
 function placeCharacter(value) {
-    if (gameFinished) return;
+    if (gameFinished || isPaused) return;
 
     if (!selectedCell) {
         messageElement.textContent = "Сначала выбери клетку!";
@@ -545,7 +550,7 @@ function isBoardComplete() {
 }
 
 function eraseSelectedCell() {
-    if (!selectedCell || gameFinished) return;
+    if (!selectedCell || gameFinished || isPaused) return;
 
     const { row, col } = selectedCell;
     if (puzzle[row][col] !== 0) {
@@ -564,7 +569,7 @@ function eraseSelectedCell() {
 }
 
 function checkGame() {
-    if (gameFinished) return;
+    if (gameFinished || isPaused) return;
 
     let empty = 0;
     let wrong = 0;
@@ -618,7 +623,9 @@ function pauseGame() {
     isPaused = true;
     stopTimer();
 
-    pauseModal.hidden = false;
+    pauseOverlay.hidden = false;
+
+    renderPicker();
 }
 
 // Продолжаем игру.
@@ -626,24 +633,22 @@ function resumeGame() {
     if (gameFinished || !isPaused) return;
 
     isPaused = false;
-    pauseModal.hidden = true;
+    pauseOverlay.hidden = true;
 
+    renderPicker();
     startTimer();
 }
 
-// Выходим из текущей игры.
+// Выходим в главное меню, сохраняя прогресс.
 function quitGame() {
+    if (!gameFinished && currentBoard.length === 9) {
+        saveActiveGame();
+    }
+
+    isPaused = true;
     stopTimer();
 
-    isPaused = false;
-    gameFinished = true;
-
-    deleteSavedGame();
-
-    pauseModal.hidden = true;
-
-    messageElement.textContent =
-        "Игра завершена. Можешь начать новую!";
+    window.location.href = "index.html";
 }
 
 function calculateSudokuPoints() {
@@ -700,57 +705,150 @@ function gameOver() {
     saveSudokuResult(false, 0);
 }
 
-async function newGame() {
-    if (allCharacters.length < 9) return;
+// Запрашиваем подтверждение перед потерей прогресса.
+function requestNewGame(targetDifficulty = difficultyElement.value) {
+    if (isGenerating) return;
 
-    gameOverModal.hidden = true;
-    gameFinished = true;
-    clearInterval(timerId);
+    const hasActiveGame =
+        currentBoard.length === 9 && !gameFinished;
 
-    const settings = DIFFICULTIES[difficultyElement.value];
-    chooseActiveCharacters();
-    messageElement.textContent = "Создаём новую головоломку…";
-
-    const generated = difficultyElement.value === "linsunya"
-    ? generateLinsunyaPuzzle()
-    : await generatePuzzleInWorker(settings.clues);
-
-    if (!generated) {
-        messageElement.textContent =
-            "Не удалось создать головоломку. Попробуй начать новую игру.";
-
+    if (hasActiveGame) {
+        pendingDifficulty = targetDifficulty;
+        confirmNewGameModal.hidden = false;
         return;
     }
-    solution = generated.solution;
-    puzzle = generated.puzzle.map(row => [...row]);
-    currentBoard = generated.puzzle.map(row => [...row]);
 
-    lockedCells = puzzle.map(row =>
-        row.map(value => value !== 0)
-    );
+    startNewGame(targetDifficulty);
+}
 
-    mistakes = 0;
-    selectedCell = null;
-    ratingSaved = false;
-    gameFinished = false;
+// Подтверждаем новую игру.
+function confirmNewGame() {
+    if (pendingDifficulty === null) return;
 
-    const emptyCells = [];
-    for (let row = 0; row < 9; row++) {
-        for (let col = 0; col < 9; col++) {
-            if (puzzle[row][col] === 0) emptyCells.push({ row, col });
+    const targetDifficulty = pendingDifficulty;
+
+    pendingDifficulty = null;
+    confirmNewGameModal.hidden = true;
+
+    startNewGame(targetDifficulty);
+}
+
+// Отменяем новую игру.
+function cancelNewGame() {
+    pendingDifficulty = null;
+
+    confirmNewGameModal.hidden = true;
+
+    difficultyElement.value = activeDifficulty;
+}
+
+async function startNewGame(targetDifficulty) {
+    if (allCharacters.length < 9 || isGenerating) return;
+
+    isGenerating = true;
+
+    const previousPausedState = isPaused;
+
+    stopTimer();
+    isPaused = true;
+
+    pauseOverlay.hidden = true;
+    gameOverModal.hidden = true;
+
+    difficultyElement.value = targetDifficulty;
+
+    const settings = DIFFICULTIES[targetDifficulty];
+
+    messageElement.textContent = "Создаём новую головоломку…";
+
+    try {
+        const generated = targetDifficulty === "linsunya"
+            ? generateLinsunyaPuzzle()
+            : await generatePuzzleInWorker(settings.clues);
+
+        if (!generated) {
+            messageElement.textContent =
+                "Не удалось создать головоломку. Попробуй ещё раз.";
+
+            isPaused = previousPausedState;
+
+            if (!gameFinished && !isPaused) {
+                startTimer();
+            } else if (!gameFinished) {
+                pauseOverlay.hidden = false;
+            }
+
+            return;
         }
+
+        // Новая игра успешно создана — теперь можно заменить старую.
+        deleteSavedGame();
+
+        chooseActiveCharacters();
+
+        solution = generated.solution;
+        puzzle = generated.puzzle.map(row => [...row]);
+        currentBoard = generated.puzzle.map(row => [...row]);
+
+        lockedCells = puzzle.map(row =>
+            row.map(value => value !== 0)
+        );
+
+        mistakes = 0;
+        seconds = 0;
+
+        selectedCell = null;
+        ratingSaved = false;
+        gameFinished = false;
+        isPaused = false;
+
+        activeDifficulty = targetDifficulty;
+
+        const emptyCells = [];
+
+        for (let row = 0; row < 9; row++) {
+            for (let col = 0; col < 9; col++) {
+                if (puzzle[row][col] === 0) {
+                    emptyCells.push({ row, col });
+                }
+            }
+        }
+
+        selectedCell =
+            emptyCells[Math.floor(Math.random() * emptyCells.length)] || null;
+
+        createBoard();
+        createCharacterPicker();
+        renderBoard();
+
+        timerElement.textContent = formatTime(seconds);
+
+        startTimer();
+
+        messageElement.textContent =
+            `Новая игра: ${settings.label.toLowerCase()} уровень. Удачи!`;
+
+    } catch (error) {
+        console.error("Ошибка создания новой игры:", error);
+
+        messageElement.textContent =
+            "Произошла ошибка при создании игры.";
+
+        isPaused = previousPausedState;
+
+        if (!gameFinished && !isPaused) {
+            startTimer();
+        } else if (!gameFinished) {
+            pauseOverlay.hidden = false;
+        }
+
+    } finally {
+        isGenerating = false;
     }
-
-    selectedCell = emptyCells[Math.floor(Math.random() * emptyCells.length)] || null;
-
-    createBoard();
-    createCharacterPicker();
-    renderBoard();
-    startTimer();
-    messageElement.textContent = `Новая игра: ${settings.label.toLowerCase()} уровень. Удачи!`;
 }
 
 // Пытаемся сохранить игру при уходе приложения в фон.
+// Автоматически ставим игру на паузу при уходе в фон.
 document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
         if (!gameFinished && !isPaused) {
@@ -758,7 +856,20 @@ document.addEventListener("visibilitychange", () => {
 
             isPaused = true;
             stopTimer();
+
+            pauseOverlay.hidden = false;
+            renderPicker();
         }
+    }
+});
+
+// Дополнительное сохранение при закрытии страницы.
+window.addEventListener("pagehide", () => {
+    if (!gameFinished && currentBoard.length === 9) {
+        saveActiveGame();
+
+        isPaused = true;
+        stopTimer();
     }
 });
 
@@ -794,7 +905,7 @@ async function initializeSudoku() {
 
             timerElement.textContent = formatTime(seconds);
 
-            pauseModal.hidden = false;
+            pauseOverlay.hidden = false;
 
             messageElement.textContent =
                 "Предыдущая игра восстановлена. Нажми «Продолжить».";
@@ -804,7 +915,7 @@ async function initializeSudoku() {
             return;
         }
 
-        await newGame();
+        await startNewGame(difficultyElement.value);
         startAutoSave();
 
     } catch (error) {
@@ -815,13 +926,64 @@ async function initializeSudoku() {
     }
 }
 
-document.getElementById("new-game").addEventListener("click", newGame);
-document.getElementById("pause-game").addEventListener("click", pauseGame);
-document.getElementById("resume-game").addEventListener("click", resumeGame);
-document.getElementById("quit-game").addEventListener("click", quitGame);
-restartAfterLossButton.addEventListener("click", newGame);
-document.getElementById("erase").addEventListener("click", eraseSelectedCell);
-document.getElementById("check").addEventListener("click", checkGame);
-difficultyElement.addEventListener("change", newGame);
+document.getElementById("new-game").addEventListener(
+    "click",
+    () => requestNewGame()
+);
+
+document.getElementById("pause-game").addEventListener(
+    "click",
+    pauseGame
+);
+
+document.getElementById("resume-game").addEventListener(
+    "click",
+    resumeGame
+);
+
+document.getElementById("quit-game").addEventListener(
+    "click",
+    quitGame
+);
+
+document.getElementById("confirm-new-game").addEventListener(
+    "click",
+    confirmNewGame
+);
+
+document.getElementById("cancel-new-game").addEventListener(
+    "click",
+    cancelNewGame
+);
+
+restartAfterLossButton.addEventListener(
+    "click",
+    () => requestNewGame()
+);
+
+document.getElementById("erase").addEventListener(
+    "click",
+    eraseSelectedCell
+);
+
+document.getElementById("check").addEventListener(
+    "click",
+    checkGame
+);
+
+// Смена сложности тоже считается началом новой игры.
+difficultyElement.addEventListener("change", () => {
+    requestNewGame(difficultyElement.value);
+});
+
+// Сохраняем игру перед переходом на главную.
+document.getElementById("back-to-menu").addEventListener("click", () => {
+    if (!gameFinished && currentBoard.length === 9) {
+        saveActiveGame();
+
+        isPaused = true;
+        stopTimer();
+    }
+});
 
 initializeSudoku();
